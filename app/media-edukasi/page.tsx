@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
 import { MediaPosterArtwork } from '@/components/VisualArtwork';
+import { YouTubeSection } from '@/components/YouTubeSection';
 import { EducationalMedia, EducationTopic, MediaCategory } from '@/lib/types';
 import { downloadEducationalMedia, formatDateID } from '@/lib/download-helper';
 import { buildDrivePreviewUrl, buildDriveViewUrl } from '@/lib/google-drive';
@@ -319,6 +320,11 @@ function MediaEdukasiContent() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Embedded YouTube Videos */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs">
+        <YouTubeSection />
       </div>
 
       {/* Preview Modal */}

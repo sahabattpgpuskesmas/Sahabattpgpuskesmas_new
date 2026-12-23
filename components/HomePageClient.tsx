@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { HERO_IMAGE } from '@/lib/seed-data';
+import { YouTubeSection } from './YouTubeSection';
 import {
   DocumentFormatBadge,
   MediaPosterArtwork,
@@ -107,7 +108,7 @@ export function HomePageClient() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-10">
       {/* 1. HERO SECTION */}
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#E2F7F3] via-[#EEF9FA] to-[#D4F0EE] border border-teal-200/70 shadow-sm"
@@ -463,6 +464,11 @@ export function HomePageClient() {
           ))}
         </div>
       </section>
+
+      {/* 6. VIDEO EDUKASI YOUTUBE @tenagagiziindonesia */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs">
+        <YouTubeSection />
+      </div>
     </div>
   );
 }

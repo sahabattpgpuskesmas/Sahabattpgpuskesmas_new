@@ -1,26 +1,22 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, Poppins } from 'next/font/google';
+import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-500.css';
+import '@fontsource/plus-jakarta-sans/latin-600.css';
+import '@fontsource/plus-jakarta-sans/latin-700.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource/poppins/latin-800.css';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
-  display: 'swap',
-});
-
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-poppins',
-  display: 'swap',
-});
 
 const SITE_URL = process.env.APP_URL || 'http://localhost:3000';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  icons: {
+    icon: '/images/sahabat-tpg-mark.png',
+    apple: '/images/sahabat-tpg-mark.png',
+  },
   title: {
     default: 'Sahabat Tenaga Pelaksana Gizi – Pusat Referensi TPG Puskesmas',
     template: '%s | Sahabat Tenaga Pelaksana Gizi',
@@ -55,15 +51,13 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${plusJakarta.variable} ${poppins.variable}`}>
-      <head>
+    <html lang="id">
+      <body className="font-sans antialiased text-slate-900 bg-[#F7FBFA]" suppressHydrationWarning>
+        <AppShell>{children}</AppShell>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-      </head>
-      <body className="font-sans antialiased text-slate-900 bg-[#F7FBFA]" suppressHydrationWarning>
-        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

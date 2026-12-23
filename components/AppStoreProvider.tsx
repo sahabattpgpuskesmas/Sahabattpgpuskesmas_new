@@ -171,19 +171,52 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
         if (saved) {
-          const parsed = JSON.parse(saved) as Partial<PortalState>;
-          setState((prev) => ({
-            ...prev,
-            ...parsed,
-            settings: {
-              ...prev.settings,
-              ...(parsed.settings || {}),
-              totalVisits: (parsed.settings?.totalVisits ?? prev.settings.totalVisits) + 1,
-            },
-          }));
+          const parsed = JSON.parse(saved) as Partial<PortalState> | null;
+          if (parsed && typeof parsed === 'object') {
+            setState((prev) => ({
+              ...prev,
+              currentUserId:
+                parsed.currentUserId === null || typeof parsed.currentUserId === 'string'
+                  ? parsed.currentUserId
+                  : prev.currentUserId,
+              users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : prev.users,
+              documents: Array.isArray(parsed.documents) ? parsed.documents : prev.documents,
+              articles: Array.isArray(parsed.articles) ? parsed.articles : prev.articles,
+              educationalMedia: Array.isArray(parsed.educationalMedia)
+                ? parsed.educationalMedia
+                : prev.educationalMedia,
+              products: Array.isArray(parsed.products) ? parsed.products : prev.products,
+              discussions: Array.isArray(parsed.discussions) ? parsed.discussions : prev.discussions,
+              comments: Array.isArray(parsed.comments) ? parsed.comments : prev.comments,
+              events: Array.isArray(parsed.events) ? parsed.events : prev.events,
+              regionalNetworks: Array.isArray(parsed.regionalNetworks)
+                ? parsed.regionalNetworks
+                : prev.regionalNetworks,
+              donations: Array.isArray(parsed.donations) ? parsed.donations : prev.donations,
+              donationReports: Array.isArray(parsed.donationReports)
+                ? parsed.donationReports
+                : prev.donationReports,
+              notifications: Array.isArray(parsed.notifications)
+                ? parsed.notifications
+                : prev.notifications,
+              settings: {
+                ...prev.settings,
+                ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+                totalVisits:
+                  (typeof parsed.settings?.totalVisits === 'number'
+                    ? parsed.settings.totalVisits
+                    : prev.settings.totalVisits) + 1,
+              },
+            }));
+          }
         }
       } catch {
-        // Fallback safely to initial seed data if localStorage is unavailable
+        // Fallback safely to initial seed data if localStorage is unavailable or corrupted
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // Ignore storage removal errors
+        }
       } finally {
         setHydrated(true);
       }

@@ -1026,8 +1026,8 @@ export const INITIAL_PORTAL_STATE: PortalState = {
     accountHolder: '',
     donationNote:
       'Donasi bersifat sukarela, tidak ada nominal minimal. Seluruh dukungan dicatat secara transparan untuk pengembangan website, pembaruan dokumen gizi gratis, media edukasi, dan kegiatan komunitas TPG.',
-    contactEmail: 'kontak@sahabattpg.id',
-    contactWhatsapp: '0812-0000-0000 (Atur di Dashboard Admin)',
+    contactEmail: 'sahabattpgpuskesmas@gmail.com',
+    contactWhatsapp: '085397812593',
     totalVisits: 18420,
   },
 };

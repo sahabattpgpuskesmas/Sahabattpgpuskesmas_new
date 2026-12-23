@@ -324,8 +324,8 @@ export function Navbar() {
         aria-label="Navigasi Utama"
         className="hidden lg:block border-t border-slate-100 bg-white"
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-1 px-4 py-2 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-1">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-0.5 xl:gap-1">
             {NAV_ITEMS.map((item) => {
               const active = isNavActive(item.href);
               const hasSub = Boolean(item.subItems && item.subItems.length > 0);
@@ -341,17 +341,17 @@ export function Navbar() {
                   <div className="flex items-center">
                     <Link
                       href={item.href}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`inline-flex items-center gap-1 xl:gap-1.5 rounded-xl px-2 xl:px-3 py-2 text-xs xl:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                         active
                           ? 'bg-teal-600 text-white shadow-xs'
                           : 'text-slate-700 hover:bg-teal-50 hover:text-teal-800'
                       }`}
                     >
-                      {item.icon}
+                      <span className="hidden xl:inline-flex">{item.icon}</span>
                       <span>{item.label}</span>
                       {hasSub && (
                         <ChevronDown
-                          className={`h-3.5 w-3.5 transition-transform ${
+                          className={`h-3 w-3 xl:h-3.5 xl:w-3.5 transition-transform ${
                             active ? 'text-teal-100' : 'text-slate-400'
                           } ${isOpen ? 'rotate-180' : ''}`}
                           aria-hidden="true"
@@ -383,14 +383,15 @@ export function Navbar() {
           {isEditorOrAdmin && (
             <Link
               href="/admin"
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 xl:px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 pathname.startsWith('/admin')
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
               }`}
             >
-              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Dashboard Admin</span>
+              <LayoutDashboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Admin</span>
+              <span className="hidden xl:inline">Dashboard</span>
             </Link>
           )}
         </div>

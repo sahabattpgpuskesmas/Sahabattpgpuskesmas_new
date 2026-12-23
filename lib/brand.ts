@@ -1,0 +1,165 @@
+export const OFFICIAL_LOGO_PATH =
+  '/assets/aistudio/WhatsApp_Image_2026-12-23_at_08.13.14_a7b4e34e.jpeg';
+
+export const OFFICIAL_LOGO_MARK_PATH = '/images/sahabat-tpg-mark-wide.png';
+export const OFFICIAL_LOGO_MARK_SQUARE_PATH = '/images/sahabat-tpg-mark.png';
+export const OFFICIAL_LOGO_FULL_PATH = '/images/sahabat-tpg-logo-full.png';
+
+export const OFFICIAL_PROFILE = {
+  name: 'Sahabat Tenaga Pelaksana Gizi',
+  shortName: 'SAHABAT TPG',
+  phone: '085397812593',
+  email: 'sahabattpgpuskesmas@gmail.com',
+  address: 'Kp. Rawa Bambu, Kel. Kalibaru, Kec. Medan Satria, Kota Bekasi, Prov. Jawa Barat',
+  driveFolderId: '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
+  driveFolderUrl:
+    'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?hl=ID',
+  youtubeChannelId: 'UCH9UEIcCxDi2EGflmzALVlg',
+  youtubeHandle: '@tenagagiziindonesia',
+  youtubeUrl: 'https://youtube.com/@tenagagiziindonesia?si=ufK5yA7xbHeLaGhJ',
+  instagramHandle: '@sahabattpgpuskesmas',
+  instagramUrl:
+    'https://www.instagram.com/sahabattpgpuskesmas?utm_source=qr&gwpx=c3RwNXYxaDh0NDFn',
+  facebookHandle: '@sahabattpgpuskesmas',
+  quote:
+    'Melalui kerja cerdas, tepat dan inovatif, maka penguatan layanan gizi di masyarakat dapat dioptimalkan.',
+};
+
+export const RINGKASAN_SINGKAT =
+  'Permasalahan gizi saat ini semakin kompleks, tidak hanya berfokus pada masalah kekurangan gizi pada anak, remaja, dan ibu hamil. Akan tetapi, permasalahan gizi lainnya seperti stunting, obesitas pada anak, masalah gizi mikro, dan berbagai permasalahan gizi lainnya menjadi pekerjaan yang harus diselesaikan oleh tenaga gizi, khususnya mereka yang menjadi garda terdepan di masyarakat, yaitu Tenaga Pelaksana Gizi (TPG) Puskesmas. Kehadiran TPG Puskesmas mendorong lahirnya pelayanan kesehatan yang berkualitas.';
+
+export const VISI_SAHABAT_TPG =
+  'Sebagai wadah bagi tenaga gizi puskesmas dalam meningkatkan pelayanan gizi di masyarakat yang berkualitas, bermutu dan inovatif.';
+
+export const MISI_SAHABAT_TPG = [
+  'Menemukan dan melaksanakan praktik cerdas pelayanan gizi di masyarakat.',
+  'Meningkatkan keterampilan dan kemampuan tenaga gizi puskesmas melalui pelatihan dan sharing informasi.',
+  'Meningkatkan kolaborasi lintas sektor dalam upaya penguatan pelayanan gizi.',
+];
+
+export interface FocusProgramItem {
+  title: string;
+  description: string;
+  tone: 'teal' | 'emerald' | 'rose' | 'violet' | 'amber' | 'sky';
+}
+
+export const FOKUS_KEGIATAN: FocusProgramItem[] = [
+  {
+    title: 'Intervensi pada Ibu Hamil',
+    description:
+      'Penguatan layanan gizi pada ibu hamil, pemberian makanan tambahan pada ibu hamil KEK, edukasi gizi pada ibu hamil, dan kegiatan lainnya.',
+    tone: 'rose',
+  },
+  {
+    title: 'Intervensi Ibu Menyusui',
+    description:
+      'Edukasi pentingnya pemberian ASI Eksklusif, penguatan layanan pada kelas ASI, kelompok pendukung ASI, dan kegiatan lainnya.',
+    tone: 'teal',
+  },
+  {
+    title: 'Intervensi Ibu Balita',
+    description:
+      'Penguatan layanan posyandu dan pemantauan pertumbuhan balita, penguatan kelas ibu balita, edukasi MP-ASI, PMT berbasis pangan lokal pada anak bermasalah gizi, serta intervensi balita gizi buruk dan stunting.',
+    tone: 'emerald',
+  },
+  {
+    title: 'Intervensi pada Anak Sekolah',
+    description:
+      'Edukasi gizi pada anak sekolah, pemberian tablet tambah darah pada remaja putri, dan kegiatan lainnya.',
+    tone: 'amber',
+  },
+  {
+    title: 'Pasangan Usia Subur, Dewasa & Lansia',
+    description:
+      'Edukasi gizi pada pasangan usia subur, calon pengantin, usia dewasa, dan lansia terkait permasalahan gizi.',
+    tone: 'violet',
+  },
+  {
+    title: 'Pengembangan Lintas Sektor',
+    description:
+      'Membangun kolaborasi kerja sama lintas sektor melalui kegiatan pendampingan kader, pelatihan kader, advokasi lintas sektor, dan kegiatan lainnya.',
+    tone: 'sky',
+  },
+  {
+    title: 'Penguatan Keterampilan Tenaga Kesehatan',
+    description:
+      'Melakukan pelatihan, orientasi, serta sharing informasi melalui webinar kesehatan, live Instagram, dan kegiatan lainnya yang ditujukan untuk tenaga kesehatan khususnya tenaga gizi.',
+    tone: 'teal',
+  },
+];
+
+export interface PengurusItem {
+  name: string;
+  role: string;
+  initials: string;
+}
+
+export const STRUKTUR_PENGURUS: PengurusItem[] = [
+  {
+    name: 'Ilham Rusting, S.Gz',
+    role: 'Founder',
+    initials: 'IR',
+  },
+  {
+    name: 'Debby Wulan Sari, S.Gz',
+    role: 'Co Founder',
+    initials: 'DW',
+  },
+];
+
+export interface YouTubeVideoItem {
+  id: string;
+  title: string;
+  category: string;
+  thumbnailUrl: string;
+  watchUrl: string;
+}
+
+/**
+ * Verified public videos from the official YouTube channel:
+ * Tenaga Gizi Indonesia (https://www.youtube.com/@tenagagiziindonesia)
+ */
+export const YOUTUBE_VIDEOS: YouTubeVideoItem[] = [
+  {
+    id: '0bK6Slgzx04',
+    title: 'PENCEGAHAN STUNTING PADA ANAK',
+    category: 'Stunting',
+    thumbnailUrl: 'https://i.ytimg.com/vi/0bK6Slgzx04/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=0bK6Slgzx04',
+  },
+  {
+    id: 'KZneu_W5feE',
+    title: 'PEMANTAUAN PERTUMBUHAN BALITA DI BUKU KIA/KMS',
+    category: 'Gizi Balita',
+    thumbnailUrl: 'https://i.ytimg.com/vi/KZneu_W5feE/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=KZneu_W5feE',
+  },
+  {
+    id: 'yz5rH2zLyA4',
+    title: 'MP ASI ANAK USIA 6-23 BULAN',
+    category: 'MPASI',
+    thumbnailUrl: 'https://i.ytimg.com/vi/yz5rH2zLyA4/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=yz5rH2zLyA4',
+  },
+  {
+    id: 'YPZAFA3jzx0',
+    title: 'MANFAAT MAKAN SAYUR DAN BUAH',
+    category: 'Gizi Seimbang',
+    thumbnailUrl: 'https://i.ytimg.com/vi/YPZAFA3jzx0/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=YPZAFA3jzx0',
+  },
+  {
+    id: 'm-CYXaVYK5Y',
+    title: 'DIALOG INTERAKTIF MENGULAS SEPUTAR REGISTRASI (STR) TENAGA GIZI',
+    category: 'Profesi TPG',
+    thumbnailUrl: 'https://i.ytimg.com/vi/m-CYXaVYK5Y/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=m-CYXaVYK5Y',
+  },
+  {
+    id: 'RgpyqL_OyYU',
+    title: 'ASN BerAKHLAK, bangga melayani bangsa',
+    category: 'Inspirasi',
+    thumbnailUrl: 'https://i.ytimg.com/vi/RgpyqL_OyYU/hqdefault.jpg',
+    watchUrl: 'https://www.youtube.com/watch?v=RgpyqL_OyYU',
+  },
+];

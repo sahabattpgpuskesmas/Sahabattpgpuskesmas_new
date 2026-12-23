@@ -2,9 +2,19 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Heart, Mail, MapPin, ShieldCheck } from 'lucide-react';
+import {
+  ExternalLink,
+  Heart,
+  Instagram,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Youtube,
+} from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { useAppStore } from './AppStoreProvider';
+import { OFFICIAL_PROFILE } from '@/lib/brand';
 
 export function Footer() {
   const { state, supabaseStatus } = useAppStore();
@@ -18,6 +28,30 @@ export function Footer() {
             <p className="mt-3.5 text-sm leading-relaxed text-slate-600">
               {state.settings.tagline}
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <a
+                href={OFFICIAL_PROFILE.youtubeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+                aria-label="YouTube Tenaga Gizi Indonesia"
+              >
+                <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>YouTube</span>
+                <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+              </a>
+              <a
+                href={OFFICIAL_PROFILE.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-pink-50 px-3 py-1.5 text-xs font-semibold text-pink-700 hover:bg-pink-100 transition-colors"
+                aria-label="Instagram Sahabat TPG Puskesmas"
+              >
+                <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Instagram</span>
+                <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
+              </a>
+            </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
               <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
               <span>
@@ -69,7 +103,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/tentang" className="hover:text-teal-700 transition-colors">
-                  Tentang Kami
+                  Tentang Kami & Visi Misi
                 </Link>
               </li>
               <li>
@@ -84,12 +118,28 @@ export function Footer() {
             <h3 className="font-display text-sm font-bold text-slate-900">Hubungi Redaksi</h3>
             <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
               <li className="flex items-start gap-2">
+                <Phone className="mt-0.5 h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
+                <a
+                  href={`https://wa.me/62${OFFICIAL_PROFILE.phone.replace(/^0/, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-teal-700 transition-colors tabular-nums"
+                >
+                  {OFFICIAL_PROFILE.phone}
+                </a>
+              </li>
+              <li className="flex items-start gap-2">
                 <Mail className="mt-0.5 h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
-                <span>{state.settings.contactEmail}</span>
+                <a
+                  href={`mailto:${state.settings.contactEmail || OFFICIAL_PROFILE.email}`}
+                  className="hover:text-teal-700 transition-colors break-all"
+                >
+                  {state.settings.contactEmail || OFFICIAL_PROFILE.email}
+                </a>
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
-                <span>Jejaring Tenaga Pelaksana Gizi Puskesmas Seluruh Indonesia</span>
+                <span>{OFFICIAL_PROFILE.address}</span>
               </li>
               <li className="pt-2">
                 <Link
