@@ -8,6 +8,9 @@ import '@fontsource/poppins/latin-700.css';
 import '@fontsource/poppins/latin-800.css';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
+import { readSupabasePublicConfigFromEnv } from '@/lib/supabase';
+
+export const dynamic = 'force-dynamic';
 
 const SITE_URL = process.env.APP_URL || 'http://localhost:3000';
 
@@ -50,10 +53,11 @@ const jsonLd = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const supabaseConfig = readSupabasePublicConfigFromEnv();
   return (
     <html lang="id">
       <body className="font-sans antialiased text-slate-900 bg-[#F7FBFA]" suppressHydrationWarning>
-        <AppShell>{children}</AppShell>
+        <AppShell supabaseConfig={supabaseConfig}>{children}</AppShell>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

@@ -18,7 +18,13 @@ import {
   WebsiteSettings,
 } from '@/lib/types';
 import { INITIAL_PORTAL_STATE } from '@/lib/seed-data';
-import { getSupabaseClient, getSupabaseRuntimeStatus, SupabaseRuntimeStatus } from '@/lib/supabase';
+import {
+  getSupabaseClient,
+  getSupabaseRuntimeStatus,
+  setSupabaseRuntimeConfig,
+  SupabasePublicConfig,
+  SupabaseRuntimeStatus,
+} from '@/lib/supabase';
 import {
   deleteArticleInSupabase,
   deleteCommentInSupabase,
@@ -208,7 +214,13 @@ function upsertUserProfile(list: UserProfile[], profile: UserProfile): UserProfi
   return [profile, ...list];
 }
 
-export function AppStoreProvider({ children }: { children: React.ReactNode }) {
+export function AppStoreProvider({
+  children,
+  initialSupabaseConfig,
+}: {
+  children: React.ReactNode;
+  initialSupabaseConfig?: SupabasePublicConfig;
+}) {
   const [state, setState] = useState<PortalState>(INITIAL_PORTAL_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -219,7 +231,22 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogOptions | null>(null);
 
-  const supabaseStatus = useMemo(() => getSupabaseRuntimeStatus(), []);
+  const initialUrl = initialSupabaseConfig?.url || '';
+  const initialKey = initialSupabaseConfig?.anonKey || '';
+
+  const supabaseStatus = useMemo(
+    () =>
+      getSupabaseRuntimeStatus(
+        initialUrl || initialKey ? { url: initialUrl, anonKey: initialKey } : undefined
+      ),
+    [initialUrl, initialKey]
+  );
+
+  useEffect(() => {
+    if (initialUrl || initialKey) {
+      setSupabaseRuntimeConfig({ url: initialUrl, anonKey: initialKey });
+    }
+  }, [initialUrl, initialKey]);
 
   useEffect(() => {
     const RELOAD_KEY = 'sahabat_tpg_chunk_reload_at';

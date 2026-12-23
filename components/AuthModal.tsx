@@ -159,11 +159,29 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
 
           {!supabaseStatus.configured && (
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-              <p className="font-semibold">Koneksi Supabase Belum Terkonfigurasi</p>
+              <p className="font-semibold">
+                {supabaseStatus.secretKeyWarning
+                  ? 'Gunakan Publishable / Anon Key (Bukan Secret Key)'
+                  : 'Koneksi Supabase Belum Terkonfigurasi'}
+              </p>
               <p className="mt-0.5 text-amber-800 leading-relaxed">
-                Pastikan variabel <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> dan{' '}
-                <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> telah dipasang pada{' '}
-                <code className="font-mono">.env.local</code> atau pengaturan environment server, lalu muat ulang server.
+                {supabaseStatus.secretKeyWarning ? (
+                  <>
+                    Demi keamanan database, kunci berawalan{' '}
+                    <code className="font-mono">sb_secret_</code> ditolak di browser. Ganti nilai{' '}
+                    <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> dengan{' '}
+                    <strong>Publishable key</strong> (<code className="font-mono">sb_publishable_...</code>) atau{' '}
+                    <strong>anon public key</strong> (<code className="font-mono">eyJ...</code>) dari{' '}
+                    <strong>Supabase → Project Settings → API Keys</strong>.
+                  </>
+                ) : (
+                  <>
+                    Pasang <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> dan{' '}
+                    <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> pada panel{' '}
+                    <strong>Secrets</strong> proyek (gunakan <strong>Publishable / anon public key</strong>, bukan{' '}
+                    <code className="font-mono">sb_secret_</code>), lalu muat ulang halaman.
+                  </>
+                )}
               </p>
             </div>
           )}

@@ -9,11 +9,18 @@ import { GlobalSearchModal } from './GlobalSearchModal';
 import { AuthModal } from './AuthModal';
 import { DonationDownloadModal } from './DonationDownloadModal';
 import { PortalOverlays } from './PortalOverlays';
+import type { SupabasePublicConfig } from '@/lib/supabase';
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  supabaseConfig,
+}: {
+  children: React.ReactNode;
+  supabaseConfig?: SupabasePublicConfig;
+}) {
   return (
     <MotionConfig reducedMotion="user">
-      <AppStoreProvider>
+      <AppStoreProvider initialSupabaseConfig={supabaseConfig}>
         <div className="flex min-h-screen flex-col bg-[#F7FBFA] text-slate-900">
           <Navbar />
           <main className="flex-1">{children}</main>

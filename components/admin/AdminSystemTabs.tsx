@@ -502,8 +502,8 @@ export function AdminAppManagementTab() {
               desc: 'Jalankan isi file supabase/seed.sql pada SQL Editor untuk mengisi pengaturan resmi, 7 Master Kategori Program, 7 Master Jenis Dokumen, serta contoh awal konten.',
             },
             {
-              title: '4. Pasang Kredensial API di Environment',
-              desc: 'Buka Project Settings → API, lalu salin Project URL dan anon public key ke variabel environment NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY.',
+              title: '4. Pasang Kredensial API di Environment / Secrets',
+              desc: 'Buka Project Settings → API di Supabase, lalu salin Project URL dan anon/publishable key ke panel Secrets / Environment Variables (bukan .env.example) sebagai NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY agar tidak hilang saat server di-reset.',
             },
             {
               title: '5. Tetapkan Akun Administrator Pertama',
