@@ -1,0 +1,6 @@
+{
+  "name": "Sahabat Tenaga Pelaksana Gizi",
+  "description": "Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia. Akses dokumen SOP gizi, artikel inovasi, media KIE, katalog alat peraga, komunitas TPG, dan manajemen konten terpadu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1321 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Check,
+  Edit3,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useAppStore } from '@/components/AppStoreProvider';
+import { DocumentFormatBadge } from '@/components/VisualArtwork';
+import {
+  ArticleCategory,
+  DocumentType,
+  EducationTopic,
+  FileFormat,
+  MediaCategory,
+  NutritionArticle,
+  NutritionDocument,
+  NutritionProduct,
+  ProductCategory,
+  ProgramCategory,
+} from '@/lib/types';
+import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
+import {
+  DEFAULT_GOOGLE_DRIVE_FOLDER_URL,
+  extractGoogleDriveFileId,
+  normalizeDriveAssetLinks,
+  resolveDriveAssetImageUrl,
+} from '@/lib/google-drive';
+
+const PROGRAMS: ProgramCategory[] = [
+  'PMT',
+  'Stunting',
+  'Gizi Balita',
+  'Gizi Remaja',
+  'Gizi Ibu Hamil & Menyusui',
+  'Gizi Masyarakat',
+  'Surveilans Gizi',
+];
+
+const DOC_TYPES: DocumentType[] = [
+  'SOP',
+  'Pedoman',
+  'Formulir',
+  'Format Laporan',
+  'Bahan Presentasi',
+  'Regulasi',
+  'Buku Panduan',
+];
+
+const ARTICLE_CATS: ArticleCategory[] = [
+  'Kegiatan',
+  'Inovasi',
+  'Tips & Edukasi',
+  'Kisah Inspiratif',
+];
+
+const MEDIA_CATS: MediaCategory[] = [
+  'Poster',
+  'Leaflet',
+  'Infografis',
+  'Presentasi PPT',
+  'Video Edukasi',
+  'Materi Konseling',
+];
+
+const TOPICS: EducationTopic[] = [
+  'Gizi Seimbang',
+  'MPASI',
+  'Stunting',
+  'Anemia',
+  'Gizi Remaja',
+  'Ibu Hamil dan Menyusui',
+  'Gizi Balita',
+];
+
+const PRODUCT_CATS: ProductCategory[] = [
+  'Buku Edukasi',
+  'Flashcard',
+  'Poster Cetak',
+  'Leaflet Cetak',
+  'Alat Peraga',
+  'Paket Edukasi',
+  'E-Katalog',
+];
+
+function readFileAsDataUrl(file: File, onLoad: (dataUrl: string, sizeLabel: string) => void) {
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  const sizeLabel = sizeKb >= 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === 'string') {
+      onLoad(reader.result, sizeLabel);
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// ============================================================
+// A. MANAJEMEN DOKUMEN
+// ============================================================
+export function AdminDocumentsTab() {
+  const { state, currentUser, addDocument, updateDocument, deleteDocument, requestConfirm, isAdmin } =
+    useAppStore();
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [programCategory, setProgramCategory] = useState<ProgramCategory>('PMT');
+  const [documentType, setDocumentType] = useState<DocumentType>('SOP');
+  const [fileFormat, setFileFormat] = useState<FileFormat>('PDF');
+  const [fileSize, setFileSize] = useState('1,0 MB');
+  const [fileName, setFileName] = useState('');
+  const [fileDataUrl, setFileDataUrl] = useState('');
+  const [driveUrlInput, setDriveUrlInput] = useState('');
+  const [published, setPublished] = useState(true);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setDescription('');
+    setProgramCategory('PMT');
+    setDocumentType('SOP');
+    setFileFormat('PDF');
+    setFileSize('1,0 MB');
+    setFileName('');
+    setFileDataUrl('');
+    setDriveUrlInput('');
+    setPublished(true);
+  };
+
+  const startEdit = (doc: NutritionDocument) => {
+    setEditingId(doc.id);
+    setTitle(doc.title);
+    setDescription(doc.description);
+    setProgramCategory(doc.programCategory);
+    setDocumentType(doc.documentType);
+    setFileFormat(doc.fileFormat);
+    setFileSize(doc.fileSize);
+    setFileName(doc.fileName);
+    setFileDataUrl(doc.fileDataUrl || '');
+    setDriveUrlInput(doc.driveViewUrl || doc.driveFileId || '');
+    setPublished(doc.published);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    const ext = file.name.split('.').pop()?.toUpperCase();
+    if (ext === 'PDF') setFileFormat('PDF');
+    else if (ext === 'DOC' || ext === 'DOCX') setFileFormat('DOC');
+    else if (ext === 'XLS' || ext === 'XLSX' || ext === 'CSV') setFileFormat('XLS');
+    else if (ext === 'PPT' || ext === 'PPTX') setFileFormat('PPT');
+
+    readFileAsDataUrl(file, (url, label) => {
+      setFileDataUrl(url);
+      setFileSize(label);
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !description.trim()) return;
+
+    const trimmedDrive = driveUrlInput.trim();
+    const driveLinks = trimmedDrive ? normalizeDriveAssetLinks(trimmedDrive) : null;
+
+    if (editingId) {
+      updateDocument(editingId, {
+        title: title.trim(),
+        description: description.trim(),
+        programCategory,
+        documentType,
+        fileFormat,
+        fileSize,
+        fileName: fileName || `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`,
+        fileDataUrl: fileDataUrl || undefined,
+        driveFileId: driveLinks?.fileId || undefined,
+        driveViewUrl: driveLinks?.viewUrl || undefined,
+        driveDownloadUrl: driveLinks?.downloadUrl || undefined,
+        published,
+      });
+    } else {
+      addDocument({
+        title: title.trim(),
+        description: description.trim(),
+        programCategory,
+        documentType,
+        fileFormat,
+        fileSize,
+        authorName: currentUser?.name || 'Administrator',
+        published,
+        fileName: fileName || `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`,
+        fileDataUrl: fileDataUrl || undefined,
+        driveFileId: driveLinks?.fileId || undefined,
+        driveViewUrl: driveLinks?.viewUrl || undefined,
+        driveDownloadUrl: driveLinks?.downloadUrl || undefined,
+        previewSections: [
+          {
+            heading: 'Ringkasan Isi Dokumen',
+            points: [description.trim()],
+          },
+        ],
+      });
+    }
+    resetForm();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Add / Edit Form */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-slate-900">
+            {editingId ? 'Edit Dokumen Gizi' : 'Unggah / Tambah Dokumen Gizi'}
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              <X className="h-3.5 w-3.5" />
+              Batal Edit
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Nama Dokumen</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: SOP Pemantauan Pertumbuhan Balita di Posyandu"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Kategori Program</label>
+            <select
+              value={programCategory}
+              onChange={(e) => setProgramCategory(e.target.value as ProgramCategory)}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            >
+              {PROGRAMS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Jenis Dokumen</label>
+              <select
+                value={documentType}
+                onChange={(e) => setDocumentType(e.target.value as DocumentType)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              >
+                {DOC_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Format File</label>
+              <select
+                value={fileFormat}
+                onChange={(e) => setFileFormat(e.target.value as FileFormat)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              >
+                {(['PDF', 'DOC', 'XLS', 'PPT'] as FileFormat[]).map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Deskripsi Dokumen</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ringkasan kegunaan dokumen bagi Tenaga Pelaksana Gizi..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Upload Berkas (PDF, DOC, XLS, PPT)
+            </label>
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/40 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50">
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">{fileName || 'Pilih berkas dokumen...'}</span>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Link Google Drive (Opsional — untuk pratinjau & unduhan langsung)
+              </label>
+              <a
+                href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Buka Folder Aset Drive
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <input
+              type="text"
+              value={driveUrlInput}
+              onChange={(e) => setDriveUrlInput(e.target.value)}
+              placeholder="Tempel link berbagi Google Drive atau File ID (pastikan akses 'Anyone with the link can view')"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 pb-2">
+              <input
+                type="checkbox"
+                checked={published}
+                onChange={(e) => setPublished(e.target.checked)}
+                className="h-4 w-4 accent-teal-600"
+              />
+              <span>Publikasikan langsung</span>
+            </label>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700"
+            >
+              {editingId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              <span>{editingId ? 'Simpan Perubahan' : 'Simpan Dokumen'}</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Documents Table */}
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="border-b border-slate-100 px-6 py-4">
+          <h3 className="font-display text-sm font-bold text-slate-900">
+            Daftar Dokumen ({state.documents.length})
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500">
+                <th className="px-5 py-3 font-semibold">Dokumen</th>
+                <th className="px-4 py-3 font-semibold">Program & Jenis</th>
+                <th className="px-4 py-3 font-semibold text-right">Unduhan</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {state.documents.map((doc) => (
+                <tr key={doc.id} className="hover:bg-slate-50/60">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <DocumentFormatBadge format={doc.fileFormat} size="sm" />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 line-clamp-1">{doc.title}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatDateID(doc.uploadDate)} · {doc.fileSize}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                    {doc.programCategory} · {doc.documentType}
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono text-xs font-semibold text-slate-800 tabular-nums">
+                    {doc.downloadCount.toLocaleString('id-ID')}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() => updateDocument(doc.id, { published: !doc.published })}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                        doc.published
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {doc.published ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {doc.published ? 'Publik' : 'Draft'}
+                    </button>
+                  </td>
+                  <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(doc)}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700"
+                        aria-label="Edit dokumen"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Hapus Dokumen Gizi?',
+                              description: `Dokumen "${doc.title}" akan dihapus secara permanen dari perpustakaan.`,
+                              confirmLabel: 'Hapus',
+                              danger: true,
+                              onConfirm: () => deleteDocument(doc.id),
+                            })
+                          }
+                          className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                          aria-label="Hapus dokumen"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ============================================================
+// B. MANAJEMEN ARTIKEL
+// ============================================================
+export function AdminArticlesTab() {
+  const { state, currentUser, addArticle, updateArticle, deleteArticle, requestConfirm, isAdmin } =
+    useAppStore();
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<ArticleCategory>('Inovasi');
+  const [excerpt, setExcerpt] = useState('');
+  const [contentText, setContentText] = useState('');
+  const [coverImage, setCoverImage] = useState('');
+  const [coverDriveInput, setCoverDriveInput] = useState('');
+  const [status, setStatus] = useState<'published' | 'draft'>('published');
+  const [featured, setFeatured] = useState(false);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setCategory('Inovasi');
+    setExcerpt('');
+    setContentText('');
+    setCoverImage('');
+    setCoverDriveInput('');
+    setStatus('published');
+    setFeatured(false);
+  };
+
+  const startEdit = (art: NutritionArticle) => {
+    setEditingId(art.id);
+    setTitle(art.title);
+    setCategory(art.category);
+    setExcerpt(art.excerpt);
+    setContentText(art.content.join('\n\n'));
+    setCoverImage(art.coverImage || '');
+    setCoverDriveInput(art.coverDriveFileId || '');
+    setStatus(art.status);
+    setFeatured(art.featured);
+  };
+
+  const handleThumbUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readFileAsDataUrl(file, (url) => setCoverImage(url));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !excerpt.trim() || !contentText.trim()) return;
+    const paragraphs = contentText
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    const coverDriveFileId = coverDriveInput.trim()
+      ? extractGoogleDriveFileId(coverDriveInput) || undefined
+      : undefined;
+    const resolvedCover = coverDriveInput.trim()
+      ? resolveDriveAssetImageUrl(coverDriveInput) || coverImage || undefined
+      : coverImage || undefined;
+
+    if (editingId) {
+      updateArticle(editingId, {
+        title: title.trim(),
+        category,
+        excerpt: excerpt.trim(),
+        content: paragraphs,
+        coverImage: resolvedCover,
+        coverDriveFileId,
+        status,
+        featured,
+      });
+    } else {
+      addArticle({
+        slug: `${slug}-${Date.now().toString().slice(-4)}`,
+        title: title.trim(),
+        excerpt: excerpt.trim(),
+        content: paragraphs,
+        category,
+        coverImage: resolvedCover,
+        coverDriveFileId,
+        paletteTheme: 'teal',
+        authorName: currentUser?.name || 'Redaksi Sahabat TPG',
+        authorRole: currentUser?.puskesmas || 'Tim Editor Gizi Puskesmas',
+        readTimeMinutes: Math.max(2, Math.ceil(contentText.split(/\s+/).length / 160)),
+        featured,
+        status,
+        tags: [category, 'Gizi Puskesmas'],
+      });
+    }
+    resetForm();
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-slate-900">
+            {editingId ? 'Edit Artikel Gizi' : 'Tulis Artikel & Insight Baru'}
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Batal Edit
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Judul Artikel</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Praktik Baik Pemantauan Gizi Balita di Wilayah Pesisir"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Kategori Artikel</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ArticleCategory)}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            >
+              {ARTICLE_CATS.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Upload Thumbnail Gambar</label>
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/40 px-3.5 py-2 text-xs font-semibold text-teal-800">
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">{coverImage ? 'Gambar thumbnail siap' : 'Pilih gambar thumbnail...'}</span>
+              <input type="file" accept="image/*" onChange={handleThumbUpload} className="hidden" />
+            </label>
+          </div>
+
+          <div className="md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Atau Link Gambar Google Drive (Opsional)
+              </label>
+              <a
+                href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Folder Aset Drive
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <input
+              type="text"
+              value={coverDriveInput}
+              onChange={(e) => setCoverDriveInput(e.target.value)}
+              placeholder="Tempel link gambar Google Drive atau File ID"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Ringkasan Artikel</label>
+            <textarea
+              rows={2}
+              value={excerpt}
+              onChange={(e) => setExcerpt(e.target.value)}
+              placeholder="Ringkasan singkat 1–2 kalimat yang tampil pada kartu artikel..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Konten Lengkap (pisahkan paragraf dengan Enter)
+            </label>
+            <textarea
+              rows={5}
+              value={contentText}
+              onChange={(e) => setContentText(e.target.value)}
+              placeholder="Tulis isi artikel secara lengkap dan mudah dipahami..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'published' | 'draft')}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+            >
+              <option value="published">Publikasikan</option>
+              <option value="draft">Simpan sebagai Draft</option>
+            </select>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={featured}
+                onChange={(e) => setFeatured(e.target.checked)}
+                className="h-4 w-4 accent-teal-600"
+              />
+              <span>Artikel Unggulan</span>
+            </label>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{editingId ? 'Simpan Perubahan' : 'Simpan Artikel'}</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Articles Table */}
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="border-b border-slate-100 px-6 py-4">
+          <h3 className="font-display text-sm font-bold text-slate-900">
+            Daftar Artikel ({state.articles.length})
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500">
+                <th className="px-5 py-3 font-semibold">Judul Artikel</th>
+                <th className="px-4 py-3 font-semibold">Kategori</th>
+                <th className="px-4 py-3 font-semibold text-right">Pembaca</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {state.articles.map((art) => (
+                <tr key={art.id} className="hover:bg-slate-50/60">
+                  <td className="px-5 py-3.5">
+                    <p className="font-semibold text-slate-900 line-clamp-1">{art.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {art.authorName} · {formatDateID(art.publishedAt)}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                    {art.category}
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono text-xs font-semibold tabular-nums">
+                    {art.views.toLocaleString('id-ID')}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateArticle(art.id, {
+                          status: art.status === 'published' ? 'draft' : 'published',
+                        })
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                        art.status === 'published'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      {art.status === 'published' ? 'Publik' : 'Draft'}
+                    </button>
+                  </td>
+                  <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(art)}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-teal-50"
+                        aria-label="Edit artikel"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Hapus Artikel?',
+                              description: `Artikel "${art.title}" akan dihapus permanen.`,
+                              confirmLabel: 'Hapus',
+                              danger: true,
+                              onConfirm: () => deleteArticle(art.id),
+                            })
+                          }
+                          className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                          aria-label="Hapus artikel"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ============================================================
+// C. MANAJEMEN MEDIA EDUKASI
+// ============================================================
+export function AdminMediaTab() {
+  const { state, addMedia, updateMedia, deleteMedia, requestConfirm, isAdmin } = useAppStore();
+
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [mediaCategory, setMediaCategory] = useState<MediaCategory>('Poster');
+  const [topic, setTopic] = useState<EducationTopic>('Gizi Seimbang');
+  const [fileFormat, setFileFormat] = useState<'PNG' | 'PDF' | 'PPTX' | 'MP4'>('PNG');
+  const [fileSize, setFileSize] = useState('2,4 MB');
+  const [imageUrl, setImageUrl] = useState('');
+  const [driveUrlInput, setDriveUrlInput] = useState('');
+  const [highlightsText, setHighlightsText] = useState('');
+
+  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readFileAsDataUrl(file, (url, size) => {
+      setImageUrl(url);
+      setFileSize(size);
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !description.trim()) return;
+    const trimmedDrive = driveUrlInput.trim();
+    const driveLinks = trimmedDrive ? normalizeDriveAssetLinks(trimmedDrive) : null;
+    const resolvedImage =
+      trimmedDrive && fileFormat === 'PNG'
+        ? resolveDriveAssetImageUrl(trimmedDrive) || imageUrl || undefined
+        : imageUrl || undefined;
+
+    addMedia({
+      title: title.trim(),
+      subtitle: subtitle.trim() || `${mediaCategory} Siap Pakai`,
+      description: description.trim(),
+      mediaCategory,
+      topic,
+      fileFormat,
+      fileSize,
+      imageUrl: resolvedImage,
+      driveFileId: driveLinks?.fileId || undefined,
+      drivePreviewUrl: driveLinks?.previewUrl || undefined,
+      driveDownloadUrl: driveLinks?.downloadUrl || undefined,
+      paletteTheme: 'mint',
+      keyHighlights: highlightsText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      published: true,
+    });
+    setTitle('');
+    setSubtitle('');
+    setDescription('');
+    setImageUrl('');
+    setDriveUrlInput('');
+    setHighlightsText('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="font-display text-base font-bold text-slate-900">
+          Upload Media Edukasi Baru (Poster, Leaflet, Infografis, PPT, Video)
+        </h2>
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Nama Media</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Poster Edukasi Cuci Tangan & Gizi Balita"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Subjudul / Format Cetak</label>
+            <input
+              type="text"
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              placeholder="Contoh: Ukuran A3 Resolusi Cetak"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Kategori Media</label>
+              <select
+                value={mediaCategory}
+                onChange={(e) => setMediaCategory(e.target.value as MediaCategory)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {MEDIA_CATS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Topik Edukasi</label>
+              <select
+                value={topic}
+                onChange={(e) => setTopic(e.target.value as EducationTopic)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {TOPICS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Format File</label>
+              <select
+                value={fileFormat}
+                onChange={(e) => setFileFormat(e.target.value as 'PNG' | 'PDF' | 'PPTX' | 'MP4')}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="PNG">PNG</option>
+                <option value="PDF">PDF</option>
+                <option value="PPTX">PPTX</option>
+                <option value="MP4">MP4</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Upload Preview</label>
+              <label className="mt-1 flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-teal-300 bg-teal-50/40 px-3 py-2 text-xs font-semibold text-teal-800">
+                <Upload className="h-4 w-4 shrink-0" />
+                <span className="truncate">{imageUrl ? 'File siap' : 'Pilih gambar...'}</span>
+                <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+              </label>
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Link Google Drive (Poster, PDF, PPTX, atau Video MP4)
+              </label>
+              <a
+                href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Folder Aset Drive
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <input
+              type="text"
+              value={driveUrlInput}
+              onChange={(e) => setDriveUrlInput(e.target.value)}
+              placeholder="Tempel link berbagi Google Drive atau File ID untuk gambar/video/materi KIE"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Deskripsi Singkat</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Poin Utama Edukasi (1 poin per baris)
+            </label>
+            <textarea
+              rows={2}
+              value={highlightsText}
+              onChange={(e) => setHighlightsText(e.target.value)}
+              placeholder="Contoh: Gunakan lauk protein hewani lokal setiap kali makan"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+          <div className="md:col-span-2 flex justify-end">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700"
+            >
+              <Plus className="h-4 w-4" />
+              Publikasikan Media Edukasi
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="border-b border-slate-100 px-6 py-4">
+          <h3 className="font-display text-sm font-bold text-slate-900">
+            Koleksi Media Edukasi ({state.educationalMedia.length})
+          </h3>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {state.educationalMedia.map((m) => (
+            <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900">{m.title}</p>
+                <p className="text-xs text-slate-500">
+                  {m.mediaCategory} · {m.topic} · {m.fileFormat} ({m.fileSize}) · {m.downloads.toLocaleString('id-ID')} unduhan
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateMedia(m.id, { published: !m.published })}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    m.published ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {m.published ? 'Publik' : 'Tersembunyi'}
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestConfirm({
+                        title: 'Hapus Media Edukasi?',
+                        description: `Media "${m.title}" akan dihapus dari perpustakaan KIE.`,
+                        confirmLabel: 'Hapus',
+                        danger: true,
+                        onConfirm: () => deleteMedia(m.id),
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ============================================================
+// D. MANAJEMEN PRODUK & TAUTAN PEMBELIAN
+// ============================================================
+export function AdminProductsTab() {
+  const { state, addProduct, updateProduct, deleteProduct, requestConfirm } = useAppStore();
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<ProductCategory>('Alat Peraga');
+  const [price, setPrice] = useState('50000');
+  const [description, setDescription] = useState('');
+  const [shopeeUrl, setShopeeUrl] = useState('');
+  const [tokopediaUrl, setTokopediaUrl] = useState('');
+  const [ekatalogUrl, setEkatalogUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageDriveInput, setImageDriveInput] = useState('');
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setCategory('Alat Peraga');
+    setPrice('50000');
+    setDescription('');
+    setShopeeUrl('');
+    setTokopediaUrl('');
+    setEkatalogUrl('');
+    setImageUrl('');
+    setImageDriveInput('');
+  };
+
+  const startEdit = (p: NutritionProduct) => {
+    setEditingId(p.id);
+    setTitle(p.title);
+    setCategory(p.category);
+    setPrice(String(p.price));
+    setDescription(p.description);
+    setShopeeUrl(p.shopeeUrl);
+    setTokopediaUrl(p.tokopediaUrl);
+    setEkatalogUrl(p.ekatalogUrl);
+    setImageUrl(p.imageUrl || '');
+    setImageDriveInput(p.imageDriveFileId || '');
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readFileAsDataUrl(file, (url) => setImageUrl(url));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !description.trim()) return;
+    const numericPrice = Math.max(0, Number(price) || 0);
+    const imageDriveFileId = imageDriveInput.trim()
+      ? extractGoogleDriveFileId(imageDriveInput) || undefined
+      : undefined;
+    const resolvedImage = imageDriveInput.trim()
+      ? resolveDriveAssetImageUrl(imageDriveInput) || imageUrl || undefined
+      : imageUrl || undefined;
+
+    if (editingId) {
+      updateProduct(editingId, {
+        title: title.trim(),
+        category,
+        price: numericPrice,
+        description: description.trim(),
+        shopeeUrl: shopeeUrl.trim(),
+        tokopediaUrl: tokopediaUrl.trim(),
+        ekatalogUrl: ekatalogUrl.trim(),
+        imageUrl: resolvedImage,
+        imageDriveFileId,
+      });
+    } else {
+      addProduct({
+        title: title.trim(),
+        category,
+        price: numericPrice,
+        description: description.trim(),
+        shopeeUrl: shopeeUrl.trim(),
+        tokopediaUrl: tokopediaUrl.trim(),
+        ekatalogUrl: ekatalogUrl.trim(),
+        imageUrl: resolvedImage,
+        imageDriveFileId,
+        paletteTheme: 'teal',
+        specs: ['Kualitas cetak standar layanan Puskesmas', 'Tersedia pembelian satuan dan instansi'],
+        inStock: true,
+        featured: false,
+      });
+    }
+    resetForm();
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-slate-900">
+            {editingId ? 'Edit Produk & Tautan Pembelian' : 'Tambah Produk & Media Cetak'}
+          </h2>
+          {editingId && (
+            <button type="button" onClick={resetForm} className="text-xs font-semibold text-slate-500">
+              Batal Edit
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Nama Produk</label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Lembar Balik Konseling ASI Eksklusif"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Kategori</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ProductCategory)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {PRODUCT_CATS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Harga (Rp)</label>
+              <input
+                type="number"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Deskripsi Produk</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Tautan Shopee</label>
+            <input
+              type="url"
+              value={shopeeUrl}
+              onChange={(e) => setShopeeUrl(e.target.value)}
+              placeholder="https://shopee.co.id/..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Tautan E-Katalog</label>
+            <input
+              type="url"
+              value={ekatalogUrl}
+              onChange={(e) => setEkatalogUrl(e.target.value)}
+              placeholder="https://e-katalog.lkpp.go.id/..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Tautan Tokopedia (Opsional)</label>
+            <input
+              type="url"
+              value={tokopediaUrl}
+              onChange={(e) => setTokopediaUrl(e.target.value)}
+              placeholder="https://www.tokopedia.com/..."
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Upload Foto Produk</label>
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/40 px-3.5 py-2 text-xs font-semibold text-teal-800">
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">{imageUrl ? 'Foto produk siap' : 'Pilih foto produk...'}</span>
+              <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+            </label>
+          </div>
+          <div className="md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Atau Link Foto Produk Google Drive (Opsional)
+              </label>
+              <a
+                href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Folder Aset Drive
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <input
+              type="text"
+              value={imageDriveInput}
+              onChange={(e) => setImageDriveInput(e.target.value)}
+              placeholder="Tempel link gambar Google Drive atau File ID"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2 flex justify-end">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{editingId ? 'Simpan Perubahan Produk' : 'Tambah Produk ke Katalog'}</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="border-b border-slate-100 px-6 py-4">
+          <h3 className="font-display text-sm font-bold text-slate-900">
+            Katalog Produk ({state.products.length})
+          </h3>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {state.products.map((p) => (
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{p.title}</p>
+                <p className="text-xs text-slate-500 tabular-nums">
+                  {p.category} · {formatCurrencyIDR(p.price)} ·{' '}
+                  {p.shopeeUrl ? 'Shopee aktif' : 'Shopee kosong'} ·{' '}
+                  {p.ekatalogUrl ? 'E-Katalog aktif' : 'E-Katalog kosong'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => startEdit(p)}
+                  className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-teal-50"
+                  aria-label="Edit produk"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    requestConfirm({
+                      title: 'Hapus Produk?',
+                      description: `Produk "${p.title}" akan dihapus dari katalog.`,
+                      confirmLabel: 'Hapus',
+                      danger: true,
+                      onConfirm: () => deleteProduct(p.id),
+                    })
+                  }
+                  className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                  aria-label="Hapus produk"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

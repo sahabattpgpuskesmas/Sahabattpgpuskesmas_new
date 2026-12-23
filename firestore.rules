@@ -1,0 +1,110 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'pengunjung';
+    }
+
+    function isAdmin() {
+      return getUserRole() == 'administrator';
+    }
+
+    function isEditorOrAdmin() {
+      return getUserRole() in ['administrator', 'editor'];
+    }
+
+    function isActiveMember() {
+      return isSignedIn() && getUserRole() in ['administrator', 'editor', 'anggota'];
+    }
+
+    // Users collection: self-read/update non-role fields, admin full access
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == userId && request.resource.data.role == 'anggota';
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Documents library: public read published docs, Editor/Admin write
+    match /documents/{docId} {
+      allow read: if resource.data.published == true || isEditorOrAdmin();
+      allow create, update: if isEditorOrAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Articles: public read published, Editor/Admin manage
+    match /articles/{articleId} {
+      allow read: if resource.data.status == 'published' || isEditorOrAdmin();
+      allow create, update: if isEditorOrAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Educational Media: public read published, Editor/Admin manage
+    match /educational_media/{mediaId} {
+      allow read: if resource.data.published == true || isEditorOrAdmin();
+      allow create, update: if isEditorOrAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Products catalog: public read, Admin write
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Community discussions: public read active, members create/like, author or admin update/delete
+    match /discussions/{topicId} {
+      allow read: if resource.data.status == 'active' || isAdmin();
+      allow create: if isActiveMember() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin() || (isActiveMember() && resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() || (isActiveMember() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Comments: public read, members create, author or admin delete
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if isActiveMember() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isActiveMember() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Community events: public read, admin manage, members register
+    match /events/{eventId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || isActiveMember();
+    }
+
+    // Donations: public/member can submit confirmation; only admin reads full private proofs & verifies
+    match /donations/{donationId} {
+      allow read: if isAdmin() || resource.data.status == 'verified';
+      allow create: if request.resource.data.status == 'pending' && request.resource.data.amount > 0;
+      allow update, delete: if isAdmin();
+    }
+
+    // Donation transparency reports: public read, admin write
+    match /donation_reports/{reportId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Notifications: signed-in user or admin
+    match /notifications/{notifId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Website settings (QRIS, bank account, metadata): public read, admin only write
+    match /website_settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
