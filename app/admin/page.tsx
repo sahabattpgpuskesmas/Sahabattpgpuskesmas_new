@@ -6,11 +6,13 @@ import { useSearchParams } from 'next/navigation';
 import {
   BarChart3,
   BookOpen,
+  Database,
   Download,
   Eye,
   FileText,
   Heart,
   Image as ImageIcon,
+  Layers,
   Lock,
   MessageSquare,
   Settings,
@@ -31,6 +33,10 @@ import {
   AdminDonationsTab,
   AdminUsersSettingsTab,
 } from '@/components/admin/AdminOperationsTabs';
+import {
+  AdminAppManagementTab,
+  AdminMasterDataTab,
+} from '@/components/admin/AdminSystemTabs';
 import { formatCurrencyIDR } from '@/lib/download-helper';
 
 type AdminTab =
@@ -41,6 +47,8 @@ type AdminTab =
   | 'products'
   | 'community'
   | 'donations'
+  | 'master'
+  | 'app'
   | 'users';
 
 function AdminDashboardContent() {
@@ -57,9 +65,18 @@ function AdminDashboardContent() {
   const initialTabParam = searchParams.get('tab') as AdminTab | null;
   const validInitialTab: AdminTab =
     initialTabParam &&
-    ['overview', 'documents', 'articles', 'media', 'products', 'community', 'donations', 'users'].includes(
-      initialTabParam
-    )
+    [
+      'overview',
+      'documents',
+      'articles',
+      'media',
+      'products',
+      'community',
+      'donations',
+      'master',
+      'app',
+      'users',
+    ].includes(initialTabParam)
       ? initialTabParam
       : 'overview';
   const [activeTab, setActiveTab] = useState<AdminTab>(validInitialTab);
@@ -152,6 +169,8 @@ function AdminDashboardContent() {
       adminOnly: true,
       badge: metrics.pendingDonations,
     },
+    { id: 'master', label: 'Master Kategori & Jenis', icon: <Layers className="h-4 w-4" />, adminOnly: true },
+    { id: 'app', label: 'Pengelolaan Aplikasi', icon: <Database className="h-4 w-4" />, adminOnly: true },
     { id: 'users', label: 'Pengguna & Pengaturan', icon: <Settings className="h-4 w-4" />, adminOnly: true },
   ];
 
@@ -170,7 +189,7 @@ function AdminDashboardContent() {
             <span className="font-semibold text-teal-800">Dashboard Administrator</span>
           </nav>
           <h1 className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-            Panel Pengelolaan Sahabat Tenaga Pelaksana Gizi
+            Panel Pengelolaan Sahabat Tenaga Pelaksana Gizi Puskesmas
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -310,6 +329,8 @@ function AdminDashboardContent() {
           {activeTab === 'products' && isAdmin && <AdminProductsTab />}
           {activeTab === 'community' && isAdmin && <AdminCommunityTab />}
           {activeTab === 'donations' && isAdmin && <AdminDonationsTab />}
+          {activeTab === 'master' && isAdmin && <AdminMasterDataTab />}
+          {activeTab === 'app' && isAdmin && <AdminAppManagementTab />}
           {activeTab === 'users' && isAdmin && <AdminUsersSettingsTab />}
         </div>
       </div>

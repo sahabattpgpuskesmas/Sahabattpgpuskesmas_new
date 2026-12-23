@@ -16,6 +16,8 @@ export interface SupabaseRuntimeStatus {
 
 export const SUPABASE_TABLES = [
   'users',
+  'program_categories',
+  'document_types',
   'documents',
   'articles',
   'educational_media',

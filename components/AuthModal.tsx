@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Shield, UserCheck, UserPlus, X } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { BrandLogo } from './BrandLogo';
@@ -28,7 +29,9 @@ export function AuthModal() {
 }
 
 function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
+  const router = useRouter();
   const {
+    state,
     closeAuthModal,
     loginWithEmail,
     loginAsDemoRole,
@@ -55,6 +58,18 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
     const result = loginWithEmail(email);
     if (!result.ok && result.error) {
       setError(result.error);
+      return;
+    }
+    const matched = state.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (matched && (matched.role === 'administrator' || matched.role === 'editor')) {
+      router.push('/admin');
+    }
+  };
+
+  const handleDemoLogin = (role: 'administrator' | 'editor' | 'anggota') => {
+    loginAsDemoRole(role);
+    if (role === 'administrator' || role === 'editor') {
+      router.push('/admin');
     }
   };
 
@@ -184,7 +199,7 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
                 <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
-                    onClick={() => loginAsDemoRole('administrator')}
+                    onClick={() => handleDemoLogin('administrator')}
                     className="flex flex-col items-start rounded-xl border border-teal-200 bg-teal-50/60 p-2.5 text-left hover:bg-teal-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
@@ -195,7 +210,7 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => loginAsDemoRole('editor')}
+                    onClick={() => handleDemoLogin('editor')}
                     className="flex flex-col items-start rounded-xl border border-violet-200 bg-violet-50/60 p-2.5 text-left hover:bg-violet-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
@@ -206,7 +221,7 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => loginAsDemoRole('anggota')}
+                    onClick={() => handleDemoLogin('anggota')}
                     className="flex flex-col items-start rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-left hover:bg-amber-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-1.5 text-xs font-bold text-amber-900">

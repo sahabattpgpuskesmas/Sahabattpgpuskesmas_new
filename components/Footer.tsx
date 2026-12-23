@@ -92,23 +92,18 @@ export function Footer() {
             <h3 className="font-display text-sm font-bold text-slate-900">Kolaborasi</h3>
             <ul className="mt-3.5 space-y-2.5 text-sm text-slate-600">
               <li>
+                <Link href="/inovasi" className="hover:text-teal-700 transition-colors">
+                  Inovasi Gizi Puskesmas
+                </Link>
+              </li>
+              <li>
                 <Link href="/komunitas" className="hover:text-teal-700 transition-colors">
                   Komunitas Sahabat TPG
                 </Link>
               </li>
               <li>
-                <Link href="/donasi" className="hover:text-teal-700 transition-colors">
-                  Donasi Pengembangan
-                </Link>
-              </li>
-              <li>
                 <Link href="/tentang" className="hover:text-teal-700 transition-colors">
                   Tentang Kami & Visi Misi
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin" className="hover:text-teal-700 transition-colors">
-                  Dashboard Administrator
                 </Link>
               </li>
             </ul>
@@ -120,12 +115,12 @@ export function Footer() {
               <li className="flex items-start gap-2">
                 <Phone className="mt-0.5 h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
                 <a
-                  href={`https://wa.me/62${OFFICIAL_PROFILE.phone.replace(/^0/, '')}`}
+                  href={`https://wa.me/${OFFICIAL_PROFILE.whatsappNumber}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-teal-700 transition-colors tabular-nums"
                 >
-                  {OFFICIAL_PROFILE.phone}
+                  {OFFICIAL_PROFILE.whatsappDisplay}
                 </a>
               </li>
               <li className="flex items-start gap-2">
@@ -155,7 +150,7 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} Sahabat Tenaga Pelaksana Gizi. Seluruh hak cipta dilindungi.</p>
+          <p>© {new Date().getFullYear()} Sahabat Tenaga Pelaksana Gizi Puskesmas. Seluruh hak cipta dilindungi.</p>
           <p>Dirancang untuk mendukung pelayanan gizi Puskesmas Indonesia.</p>
         </div>
       </div>

@@ -2,17 +2,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
   BookOpen,
   ChevronDown,
   FileText,
-  Heart,
   Home,
   Image as ImageIcon,
   Info,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Menu,
   Search,
@@ -77,22 +77,14 @@ const NAV_ITEMS: NavMenuItem[] = [
       { label: 'Paket Pengadaan E-Katalog', href: '/produk?cat=Paket+Edukasi' },
     ],
   },
+  { label: 'Inovasi', href: '/inovasi', icon: <Lightbulb className="h-4 w-4" aria-hidden="true" /> },
   { label: 'Komunitas', href: '/komunitas', icon: <Users className="h-4 w-4" aria-hidden="true" /> },
-  { label: 'Donasi', href: '/donasi', icon: <Heart className="h-4 w-4" aria-hidden="true" /> },
-  {
-    label: 'Tentang Kami',
-    href: '/tentang',
-    icon: <Info className="h-4 w-4" aria-hidden="true" />,
-    subItems: [
-      { label: 'Profil & Visi Misi', href: '/tentang' },
-      { label: 'Transparansi Donasi', href: '/donasi#transparansi' },
-      { label: 'Status Integrasi Database', href: '/tentang#integrasi' },
-    ],
-  },
+  { label: 'Tentang Kami', href: '/tentang', icon: <Info className="h-4 w-4" aria-hidden="true" /> },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     state,
     currentUser,
@@ -110,6 +102,46 @@ export function Navbar() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
+  const logoClickCountRef = useRef(0);
+  const logoClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const logoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoClickTimerRef.current) clearTimeout(logoClickTimerRef.current);
+      if (logoNavTimerRef.current) clearTimeout(logoNavTimerRef.current);
+    };
+  }, []);
+
+  const handleLogoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    logoClickCountRef.current += 1;
+
+    if (logoClickTimerRef.current) clearTimeout(logoClickTimerRef.current);
+    if (logoNavTimerRef.current) clearTimeout(logoNavTimerRef.current);
+
+    if (logoClickCountRef.current >= 3) {
+      logoClickCountRef.current = 0;
+      if (isEditorOrAdmin) {
+        router.push('/admin');
+      } else {
+        openAuthModal('login');
+      }
+      return;
+    }
+
+    logoClickTimerRef.current = setTimeout(() => {
+      logoClickCountRef.current = 0;
+    }, 1200);
+
+    if (logoClickCountRef.current === 1) {
+      logoNavTimerRef.current = setTimeout(() => {
+        if (logoClickCountRef.current === 1 && pathname !== '/') {
+          router.push('/');
+        }
+      }, 380);
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -147,7 +179,7 @@ export function Navbar() {
       {/* Top Tier: Brand, Tagline, Search, Notifications, Auth/Profile */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4 min-w-0">
-          <Link href="/" className="focus:outline-none">
+          <Link href="/" onClick={handleLogoClick} className="focus:outline-none select-none">
             <BrandLogo />
           </Link>
           <div className="hidden xl:flex items-center gap-4 border-l border-slate-200 pl-4">
@@ -229,17 +261,8 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Auth Button or User Profile Dropdown */}
-          {!currentUser ? (
-            <button
-              type="button"
-              onClick={() => openAuthModal('login')}
-              className="hidden sm:inline-flex h-10 items-center gap-2 rounded-xl bg-teal-50 px-4 text-xs sm:text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-600 hover:text-white hover:ring-teal-600 transition-colors whitespace-nowrap shrink-0"
-            >
-              <User className="h-4 w-4" aria-hidden="true" />
-              <span>Masuk / Daftar</span>
-            </button>
-          ) : (
+          {/* User Profile Dropdown (Hidden when logged out; triggered via triple-click on logo) */}
+          {currentUser && (
             <div className="relative">
               <button
                 type="button"
@@ -417,29 +440,17 @@ export function Navbar() {
               );
             })}
 
-            <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
-              {isEditorOrAdmin && (
-                <Link
-                  href="/admin"
-                  className="flex items-center gap-3 rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white"
-                >
-                  <LayoutDashboard className="h-4 w-4" />
-                  Dashboard Administrator
-                </Link>
-              )}
-              {!currentUser ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    openAuthModal('login');
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 ring-1 ring-teal-200"
-                >
-                  <User className="h-4 w-4" />
-                  Masuk / Daftar Akun
-                </button>
-              ) : (
+            {currentUser && (
+              <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
+                {isEditorOrAdmin && (
+                  <Link
+                    href="/admin"
+                    className="flex items-center gap-3 rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard Administrator
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -451,8 +462,8 @@ export function Navbar() {
                   <LogOut className="h-4 w-4" />
                   Keluar ({currentUser.name})
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}

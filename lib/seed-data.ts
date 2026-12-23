@@ -1,4 +1,4 @@
-import { PortalState } from './types';
+import { MasterItem, PortalState } from './types';
 
 export const HERO_IMAGE = '/images/hero_tpg_puskesmas_1797990799824.jpg';
 export const ARTICLE_DERMAGA_IMAGE = '/images/article_dermaga_gizi_1797990801546.jpg';
@@ -7,8 +7,30 @@ export const ARTICLE_POSYANDU_IMAGE = '/images/article_lintas_sektor_17979908031
 export const MEDIA_PIRINGKU_IMAGE = '/images/media_isi_piringku_1797990803621.jpg';
 export const PRODUCT_FLIPCHART_IMAGE = '/images/product_flipchart_gizi_1797990804115.jpg';
 
+export const DEFAULT_PROGRAM_CATEGORIES: MasterItem[] = [
+  { id: 'cat-1', name: 'PMT', description: 'Pemberian Makanan Tambahan berbasis pangan lokal', active: true, sortOrder: 1 },
+  { id: 'cat-2', name: 'Stunting', description: 'Percepatan penurunan stunting & konvergensi lintas sektor', active: true, sortOrder: 2 },
+  { id: 'cat-3', name: 'Gizi Balita', description: 'Pemantauan pertumbuhan, MPASI, dan tatalaksana gizi balita', active: true, sortOrder: 3 },
+  { id: 'cat-4', name: 'Gizi Remaja', description: 'Aksi bergizi dan pemberian TTD remaja putri di sekolah', active: true, sortOrder: 4 },
+  { id: 'cat-5', name: 'Gizi Ibu Hamil & Menyusui', description: 'Pendampingan 1000 HPK, KEK, dan ASI eksklusif', active: true, sortOrder: 5 },
+  { id: 'cat-6', name: 'Gizi Masyarakat', description: 'Edukasi gizi seimbang dan cakupan indikator SPM', active: true, sortOrder: 6 },
+  { id: 'cat-7', name: 'Surveilans Gizi', description: 'Pencatatan, validasi, dan pelaporan e-PPGBM', active: true, sortOrder: 7 },
+];
+
+export const DEFAULT_DOCUMENT_TYPES: MasterItem[] = [
+  { id: 'dtype-1', name: 'SOP', description: 'Standar Operasional Prosedur pelayanan gizi', active: true, sortOrder: 1 },
+  { id: 'dtype-2', name: 'Pedoman', description: 'Pedoman teknis program dan konseling gizi', active: true, sortOrder: 2 },
+  { id: 'dtype-3', name: 'Formulir', description: 'Formulir pencatatan dan skrining sasaran', active: true, sortOrder: 3 },
+  { id: 'dtype-4', name: 'Format Laporan', description: 'Template rekapitulasi dan laporan bulanan', active: true, sortOrder: 4 },
+  { id: 'dtype-5', name: 'Bahan Presentasi', description: 'Slide penyuluhan, kelas ibu, dan sosialisasi', active: true, sortOrder: 5 },
+  { id: 'dtype-6', name: 'Regulasi', description: 'Peraturan, juknis, dan kebijakan kesehatan gizi', active: true, sortOrder: 6 },
+  { id: 'dtype-7', name: 'Buku Panduan', description: 'Buku saku dan panduan pelaksanaan kegiatan', active: true, sortOrder: 7 },
+];
+
 export const INITIAL_PORTAL_STATE: PortalState = {
   currentUserId: null,
+  programCategories: DEFAULT_PROGRAM_CATEGORIES,
+  documentTypes: DEFAULT_DOCUMENT_TYPES,
   users: [
     {
       id: 'usr-admin-1',
@@ -1014,18 +1036,16 @@ export const INITIAL_PORTAL_STATE: PortalState = {
     },
   ],
   settings: {
-    siteName: 'SAHABAT TENAGA PELAKSANA GIZI',
+    siteName: 'SAHABAT TENAGA PELAKSANA GIZI PUSKESMAS',
     tagline: 'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
     googleDriveFolderId: '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
     googleDriveFolderUrl: 'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?usp=sharing',
-    // Intentionally empty by default: never fabricate fake QRIS or fake bank account numbers.
-    // Administrators can upload official QRIS and enter official bank details via Dashboard Admin -> Manajemen Donasi.
-    qrisImageUrl: '',
-    bankName: '',
-    accountNumber: '',
-    accountHolder: '',
+    qrisImageUrl: '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png',
+    bankName: 'BANK BRI',
+    accountNumber: '4901 0100 0308 505',
+    accountHolder: 'ILHAM RUSTING',
     donationNote:
-      'Donasi bersifat sukarela, tidak ada nominal minimal. Seluruh dukungan dicatat secara transparan untuk pengembangan website, pembaruan dokumen gizi gratis, media edukasi, dan kegiatan komunitas TPG.',
+      'Donasi bersifat sukarela, tidak ada nominal minimal. Meskipun tidak melakukan donasi, seluruh dokumen gizi tetap dapat diunduh secara GRATIS.',
     contactEmail: 'sahabattpgpuskesmas@gmail.com',
     contactWhatsapp: '085397812593',
     totalVisits: 18420,

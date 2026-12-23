@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
+import { DONATION_POSTER_PATH, OFFICIAL_BANK_INFO } from '@/lib/brand';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
 
 const DONATION_PURPOSES = [
@@ -50,28 +51,26 @@ export default function DonasiPage() {
     [state.donationReports]
   );
 
-  const hasOfficialAccount = Boolean(
-    state.settings.bankName.trim() && state.settings.accountNumber.trim()
-  );
-  const hasOfficialQris = Boolean(state.settings.qrisImageUrl.trim());
+  const posterSrc = state.settings.qrisImageUrl?.trim() || DONATION_POSTER_PATH;
+  const bankName = state.settings.bankName?.trim() || OFFICIAL_BANK_INFO.bankName;
+  const accountNumber =
+    state.settings.accountNumber?.trim() || OFFICIAL_BANK_INFO.accountNumber;
+  const accountHolder =
+    state.settings.accountHolder?.trim() || OFFICIAL_BANK_INFO.accountHolder;
+
+  const hasOfficialAccount = Boolean(bankName && accountNumber);
+  const hasOfficialQris = Boolean(posterSrc);
 
   const handleCopyAccount = async () => {
-    if (!state.settings.accountNumber.trim()) {
-      notify({
-        type: 'info',
-        title: 'Nomor rekening resmi belum dikonfigurasi oleh Administrator.',
-      });
-      return;
-    }
     try {
-      await navigator.clipboard.writeText(state.settings.accountNumber);
+      await navigator.clipboard.writeText(accountNumber);
       notify({
         type: 'success',
         title: 'Nomor rekening berhasil disalin!',
-        description: `${state.settings.bankName} — ${state.settings.accountNumber}`,
+        description: `${bankName} — ${accountNumber}`,
       });
     } catch {
-      notify({ type: 'info', title: `Nomor Rekening: ${state.settings.accountNumber}` });
+      notify({ type: 'info', title: `Nomor Rekening: ${accountNumber}` });
     }
   };
 
@@ -174,12 +173,12 @@ export default function DonasiPage() {
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={state.settings.qrisImageUrl}
-                    alt="QRIS Donasi Resmi Sahabat Tenaga Pelaksana Gizi"
-                    className="max-h-64 w-auto rounded-xl bg-white p-2 shadow-xs"
+                    src={posterSrc}
+                    alt="QRIS & BANK BRI Donasi Resmi Sahabat Tenaga Pelaksana Gizi Puskesmas"
+                    className="max-h-96 w-auto rounded-xl bg-white p-1.5 shadow-xs"
                   />
                   <p className="mt-3 text-xs font-semibold text-teal-900">
-                    Scan QRIS Resmi untuk Donasi Sukarela
+                    Scan QRIS / Transfer Rekening Resmi untuk Donasi Sukarela
                   </p>
                 </>
               ) : (
@@ -213,10 +212,10 @@ export default function DonasiPage() {
 
               {hasOfficialAccount ? (
                 <div className="mt-3 space-y-2">
-                  <p className="text-sm font-bold text-slate-900">{state.settings.bankName}</p>
+                  <p className="text-sm font-bold text-slate-900">{bankName}</p>
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
                     <span className="font-mono text-base font-bold tracking-wider text-teal-900 tabular-nums">
-                      {state.settings.accountNumber}
+                      {accountNumber}
                     </span>
                     <button
                       type="button"
@@ -227,9 +226,9 @@ export default function DonasiPage() {
                       <span>Salin Nomor Rekening</span>
                     </button>
                   </div>
-                  {state.settings.accountHolder && (
+                  {accountHolder && (
                     <p className="text-xs text-slate-600">
-                      Atas nama: <strong className="text-slate-800">{state.settings.accountHolder}</strong>
+                      Atas nama: <strong className="text-slate-800">{accountHolder}</strong>
                     </p>
                   )}
                 </div>

@@ -110,11 +110,17 @@ export function AdminDocumentsTab() {
   const { state, currentUser, addDocument, updateDocument, deleteDocument, requestConfirm, isAdmin } =
     useAppStore();
 
+  const activePrograms = state.programCategories.filter((c) => c.active).map((c) => c.name);
+  const activeDocTypes = state.documentTypes.filter((t) => t.active).map((t) => t.name);
+  const defaultProgram = activePrograms[0] || PROGRAMS[0];
+  const defaultDocType = activeDocTypes[0] || DOC_TYPES[0];
+  const driveFolderUrl = state.settings.googleDriveFolderUrl || DEFAULT_GOOGLE_DRIVE_FOLDER_URL;
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [programCategory, setProgramCategory] = useState<ProgramCategory>('PMT');
-  const [documentType, setDocumentType] = useState<DocumentType>('SOP');
+  const [programCategory, setProgramCategory] = useState<ProgramCategory>(defaultProgram);
+  const [documentType, setDocumentType] = useState<DocumentType>(defaultDocType);
   const [fileFormat, setFileFormat] = useState<FileFormat>('PDF');
   const [fileSize, setFileSize] = useState('1,0 MB');
   const [fileName, setFileName] = useState('');
@@ -126,8 +132,8 @@ export function AdminDocumentsTab() {
     setEditingId(null);
     setTitle('');
     setDescription('');
-    setProgramCategory('PMT');
-    setDocumentType('SOP');
+    setProgramCategory(defaultProgram);
+    setDocumentType(defaultDocType);
     setFileFormat('PDF');
     setFileSize('1,0 MB');
     setFileName('');
@@ -254,7 +260,10 @@ export function AdminDocumentsTab() {
               onChange={(e) => setProgramCategory(e.target.value as ProgramCategory)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             >
-              {PROGRAMS.map((p) => (
+              {(activePrograms.includes(programCategory)
+                ? activePrograms
+                : [...activePrograms, programCategory]
+              ).map((p) => (
                 <option key={p} value={p}>
                   {p}
                 </option>
@@ -270,7 +279,10 @@ export function AdminDocumentsTab() {
                 onChange={(e) => setDocumentType(e.target.value as DocumentType)}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
               >
-                {DOC_TYPES.map((t) => (
+                {(activeDocTypes.includes(documentType)
+                  ? activeDocTypes
+                  : [...activeDocTypes, documentType]
+                ).map((t) => (
                   <option key={t} value={t}>
                     {t}
                   </option>
@@ -305,35 +317,19 @@ export function AdminDocumentsTab() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Upload Berkas (PDF, DOC, XLS, PPT)
-            </label>
-            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-teal-300 bg-teal-50/40 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50">
-              <Upload className="h-4 w-4 shrink-0" />
-              <span className="truncate">{fileName || 'Pilih berkas dokumen...'}</span>
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-slate-700">
-                Link Google Drive (Opsional — untuk pratinjau & unduhan langsung)
+              <label className="block text-xs font-bold text-teal-950">
+                Link Google Drive (Penyimpanan Utama Berkas Dokumen)
               </label>
               <a
-                href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                href={driveFolderUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
-                Buka Folder Aset Drive
+                Unggah ke Folder Drive
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -341,9 +337,41 @@ export function AdminDocumentsTab() {
               type="text"
               value={driveUrlInput}
               onChange={(e) => setDriveUrlInput(e.target.value)}
-              placeholder="Tempel link berbagi Google Drive atau File ID (pastikan akses 'Anyone with the link can view')"
+              placeholder="Tempel link berbagi Google Drive atau File ID (izin: Anyone with the link can view)"
+              className="w-full rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+            <p className="text-[11px] text-teal-900">
+              Seluruh file PDF, DOC, XLS, dan PPT disimpan di Google Drive, sedangkan metadata & hitungan unduhan disimpan di database Supabase.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Ukuran File (mis. 1,2 MB)
+            </label>
+            <input
+              type="text"
+              value={fileSize}
+              onChange={(e) => setFileSize(e.target.value)}
+              placeholder="1,2 MB"
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Upload Berkas Cadangan Lokal (Opsional)
+            </label>
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">{fileName || 'Pilih berkas lokal...'}</span>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
           </div>
 
           <div className="flex items-end justify-between gap-3">
@@ -393,8 +421,17 @@ export function AdminDocumentsTab() {
                       <DocumentFormatBadge format={doc.fileFormat} size="sm" />
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 line-clamp-1">{doc.title}</p>
-                        <p className="text-xs text-slate-500">
-                          {formatDateID(doc.uploadDate)} · {doc.fileSize}
+                        <p className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
+                          <span>{formatDateID(doc.uploadDate)} · {doc.fileSize}</span>
+                          {doc.driveFileId ? (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Google Drive
+                            </span>
+                          ) : (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                              Lokal
+                            </span>
+                          )}
                         </p>
                       </div>
                     </div>

@@ -4,11 +4,22 @@ export const OFFICIAL_LOGO_PATH =
 export const OFFICIAL_LOGO_MARK_PATH = '/images/sahabat-tpg-mark-wide.png';
 export const OFFICIAL_LOGO_MARK_SQUARE_PATH = '/images/sahabat-tpg-mark.png';
 export const OFFICIAL_LOGO_FULL_PATH = '/images/sahabat-tpg-logo-full.png';
+export const DONATION_POSTER_PATH =
+  '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png';
+
+export const OFFICIAL_BANK_INFO = {
+  bankName: 'BANK BRI',
+  accountHolder: 'ILHAM RUSTING',
+  accountNumber: '4901 0100 0308 505',
+  accountNumberRaw: '490101000308505',
+};
 
 export const OFFICIAL_PROFILE = {
-  name: 'Sahabat Tenaga Pelaksana Gizi',
-  shortName: 'SAHABAT TPG',
+  name: 'Sahabat Tenaga Pelaksana Gizi Puskesmas',
+  shortName: 'SAHABAT TPG PUSKESMAS',
   phone: '085397812593',
+  whatsappDisplay: '62 853-9781-2593',
+  whatsappNumber: '6285397812593',
   email: 'sahabattpgpuskesmas@gmail.com',
   address: 'Kp. Rawa Bambu, Kel. Kalibaru, Kec. Medan Satria, Kota Bekasi, Prov. Jawa Barat',
   driveFolderId: '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
@@ -24,6 +35,12 @@ export const OFFICIAL_PROFILE = {
   quote:
     'Melalui kerja cerdas, tepat dan inovatif, maka penguatan layanan gizi di masyarakat dapat dioptimalkan.',
 };
+
+export function buildWhatsAppUrl(message?: string): string {
+  const base = `https://wa.me/${OFFICIAL_PROFILE.whatsappNumber}`;
+  if (!message) return base;
+  return `${base}?text=${encodeURIComponent(message)}`;
+}
 
 export const RINGKASAN_SINGKAT =
   'Permasalahan gizi saat ini semakin kompleks, tidak hanya berfokus pada masalah kekurangan gizi pada anak, remaja, dan ibu hamil. Akan tetapi, permasalahan gizi lainnya seperti stunting, obesitas pada anak, masalah gizi mikro, dan berbagai permasalahan gizi lainnya menjadi pekerjaan yang harus diselesaikan oleh tenaga gizi, khususnya mereka yang menjadi garda terdepan di masyarakat, yaitu Tenaga Pelaksana Gizi (TPG) Puskesmas. Kehadiran TPG Puskesmas mendorong lahirnya pelayanan kesehatan yang berkualitas.';

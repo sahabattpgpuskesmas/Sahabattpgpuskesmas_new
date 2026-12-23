@@ -1,11 +1,9 @@
 -- =====================================================================
--- SAHABAT TENAGA PELAKSANA GIZI — SEED DATA AWAL SUPABASE
+-- SAHABAT TENAGA PELAKSANA GIZI PUSKESMAS — SEED DATA AWAL SUPABASE
 -- Jalankan setelah supabase/schema.sql berhasil dieksekusi di SQL Editor.
--- Catatan: QRIS & nomor rekening sengaja dikosongkan agar tidak memakai
--- data pembayaran palsu. Atur melalui Dashboard Admin > Donasi & QRIS.
 -- =====================================================================
 
--- 1. Website Settings (Folder Google Drive Anda sudah terpasang)
+-- 1. Website Settings (Folder Google Drive & Rekening Resmi BRI)
 insert into public.website_settings (
   id,
   site_name,
@@ -16,21 +14,54 @@ insert into public.website_settings (
   bank_name,
   account_number,
   account_holder,
-  contact_email
+  contact_email,
+  contact_whatsapp
 ) values (
   'default',
-  'SAHABAT TENAGA PELAKSANA GIZI',
+  'SAHABAT TENAGA PELAKSANA GIZI PUSKESMAS',
   'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
   '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
   'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?usp=sharing',
-  '',
-  '',
-  '',
-  '',
-  'kontak@sahabattpg.id'
+  '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png',
+  'BANK BRI',
+  '4901 0100 0308 505',
+  'ILHAM RUSTING',
+  'sahabattpgpuskesmas@gmail.com',
+  '085397812593'
 ) on conflict (id) do update set
+  site_name = excluded.site_name,
   google_drive_folder_id = excluded.google_drive_folder_id,
-  google_drive_folder_url = excluded.google_drive_folder_url;
+  google_drive_folder_url = excluded.google_drive_folder_url,
+  qris_image_url = excluded.qris_image_url,
+  bank_name = excluded.bank_name,
+  account_number = excluded.account_number,
+  account_holder = excluded.account_holder,
+  contact_email = excluded.contact_email,
+  contact_whatsapp = excluded.contact_whatsapp;
+
+-- 1b. Master Kategori Program
+insert into public.program_categories (name, description, active, sort_order)
+values
+  ('PMT', 'Pemberian Makanan Tambahan berbasis pangan lokal', true, 1),
+  ('Stunting', 'Percepatan penurunan stunting & konvergensi lintas sektor', true, 2),
+  ('Gizi Balita', 'Pemantauan pertumbuhan, MPASI, dan tatalaksana gizi balita', true, 3),
+  ('Gizi Remaja', 'Aksi bergizi dan pemberian TTD remaja putri di sekolah', true, 4),
+  ('Gizi Ibu Hamil & Menyusui', 'Pendampingan 1000 HPK, KEK, dan ASI eksklusif', true, 5),
+  ('Gizi Masyarakat', 'Edukasi gizi seimbang dan cakupan indikator SPM', true, 6),
+  ('Surveilans Gizi', 'Pencatatan, validasi, dan pelaporan e-PPGBM', true, 7)
+on conflict (name) do nothing;
+
+-- 1c. Master Jenis Dokumen
+insert into public.document_types (name, description, active, sort_order)
+values
+  ('SOP', 'Standar Operasional Prosedur pelayanan gizi', true, 1),
+  ('Pedoman', 'Pedoman teknis program dan konseling gizi', true, 2),
+  ('Formulir', 'Formulir pencatatan dan skrining sasaran', true, 3),
+  ('Format Laporan', 'Template rekapitulasi dan laporan bulanan', true, 4),
+  ('Bahan Presentasi', 'Slide penyuluhan, kelas ibu, dan sosialisasi', true, 5),
+  ('Regulasi', 'Peraturan, juknis, dan kebijakan kesehatan gizi', true, 6),
+  ('Buku Panduan', 'Buku saku dan panduan pelaksanaan kegiatan', true, 7)
+on conflict (name) do nothing;
 
 -- 2. Contoh Dokumen Gizi (isi drive_file_id setelah file diunggah ke Google Drive)
 insert into public.documents (title, description, program_category, document_type, file_format, file_size, file_name, author_name, download_count, published, preview_sections)

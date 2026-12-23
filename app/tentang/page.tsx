@@ -1,15 +1,11 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import {
   Baby,
-  CheckCircle2,
   Compass,
-  Database,
   ExternalLink,
-  FolderOpen,
   GraduationCap,
   HeartHandshake,
   Instagram,
@@ -18,7 +14,6 @@ import {
   MessageCircle,
   Phone,
   Quote,
-  ShieldCheck,
   Sparkles,
   Target,
   Users,
@@ -28,10 +23,10 @@ import { useAppStore } from '@/components/AppStoreProvider';
 import { HERO_IMAGE } from '@/lib/seed-data';
 import { SafePortalImage } from '@/components/VisualArtwork';
 import { YouTubeSection } from '@/components/YouTubeSection';
+import { BrandLogo } from '@/components/BrandLogo';
 import {
   FOKUS_KEGIATAN,
   MISI_SAHABAT_TPG,
-  OFFICIAL_LOGO_FULL_PATH,
   OFFICIAL_PROFILE,
   RINGKASAN_SINGKAT,
   STRUKTUR_PENGURUS,
@@ -58,7 +53,7 @@ const FOCUS_ICONS = [
 ];
 
 export default function TentangPage() {
-  const { supabaseStatus, state } = useAppStore();
+  const { state } = useAppStore();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-10">
@@ -76,25 +71,15 @@ export default function TentangPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="p-6 sm:p-10 lg:col-span-7 flex flex-col justify-center">
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="flex h-24 w-28 sm:h-28 sm:w-32 shrink-0 items-center justify-center rounded-2xl bg-white/95 p-2.5 ring-1 ring-teal-200/80 shadow-xs">
-                <div className="relative h-full w-full">
-                  <Image
-                    src={OFFICIAL_LOGO_FULL_PATH}
-                    alt="Logo Resmi Sahabat Tenaga Pelaksana Gizi"
-                    fill
-                    sizes="128px"
-                    className="object-contain"
-                    referrerPolicy="no-referrer"
-                    priority
-                  />
-                </div>
+              <div className="flex shrink-0 items-center justify-center rounded-2xl bg-white/95 px-4 py-3.5 ring-1 ring-teal-200/80 shadow-xs">
+                <BrandLogo variant="full" size="md" />
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
                   Profil Resmi · Sahabat TPG Puskesmas
                 </p>
                 <h1 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold leading-tight text-[#0E3B49]">
-                  Sahabat Tenaga Pelaksana Gizi
+                  Sahabat Tenaga Pelaksana Gizi Puskesmas
                 </h1>
               </div>
             </div>
@@ -350,105 +335,6 @@ export default function TentangPage() {
       <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
         <YouTubeSection />
       </div>
-
-      {/* Supabase Architecture & Google Drive Asset Storage Guide */}
-      <section
-        id="integrasi"
-        className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <Database className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
-                Persiapan Database Supabase & Penyimpanan Google Drive
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                {supabaseStatus.configured
-                  ? 'Terhubung aktif ke Supabase PostgreSQL dan siap membaca serta menyimpan data portal secara langsung.'
-                  : 'Saat ini berjalan dalam Mode Demonstrasi Lokal (Local Persistence) hingga kredensial Supabase diisi pada environment.'}
-              </p>
-            </div>
-          </div>
-          <span
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold ${
-              supabaseStatus.configured
-                ? 'bg-emerald-50 text-emerald-800'
-                : 'bg-amber-50 text-amber-800'
-            }`}
-          >
-            {supabaseStatus.configured ? 'Supabase Aktif' : 'Mode Demonstrasi Lokal'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="rounded-2xl bg-slate-50 p-5 space-y-3">
-            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-teal-600" aria-hidden="true" />
-              14 Tabel PostgreSQL, RLS & RPC Siap Pakai
-            </h3>
-            <p className="text-xs leading-relaxed text-slate-600">
-              Skema lengkap dengan Row Level Security berbasis peran (<code className="font-mono text-teal-800">administrator</code>, <code className="font-mono text-teal-800">editor</code>, <code className="font-mono text-teal-800">anggota</code>) dan trigger otomatis tersedia di <code className="font-mono text-teal-800">supabase/schema.sql</code> serta data awal di <code className="font-mono text-teal-800">supabase/seed.sql</code>:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {supabaseStatus.tables.map((tbl) => (
-                <span
-                  key={tbl}
-                  className="rounded-md bg-white px-2 py-1 font-mono text-[11px] font-medium text-slate-700 ring-1 ring-slate-200"
-                >
-                  {tbl}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-teal-50/60 p-5 space-y-4">
-            <div>
-              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-teal-950">
-                <HeartHandshake className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                Langkah Mengaktifkan Supabase Live
-              </h3>
-              <ul className="mt-2.5 space-y-2 text-xs text-teal-900 leading-relaxed">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
-                  <span>Buka <strong>SQL Editor</strong> di proyek Supabase Anda, lalu jalankan isi file <code className="font-mono">supabase/schema.sql</code>.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
-                  <span>Opsional: jalankan <code className="font-mono">supabase/seed.sql</code> untuk mengisi data awal portal.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
-                  <span>Isi variabel <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> dan <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> sesuai <code className="font-mono">.env.example</code>.</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="rounded-xl border border-teal-200/80 bg-white p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <FolderOpen className="h-4 w-4 text-teal-600" />
-                  Folder Aset Google Drive
-                </span>
-                <a
-                  href={supabaseStatus.driveFolderUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
-                >
-                  Buka Folder
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-                ID Folder: <code className="font-mono text-slate-800">{supabaseStatus.driveFolderId}</code>. Unggah dokumen, gambar, atau video ke folder tersebut, atur izin berbagi menjadi <em>&ldquo;Anyone with the link can view&rdquo;</em>, lalu tempelkan tautannya pada form di <Link href="/admin" className="font-semibold text-teal-700 underline">Dashboard Administrator</Link>.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

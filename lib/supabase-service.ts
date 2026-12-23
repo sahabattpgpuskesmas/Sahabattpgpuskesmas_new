@@ -6,21 +6,33 @@ import {
   DonationRecord,
   DonationReport,
   EducationalMedia,
+  MasterItem,
   NutritionArticle,
   NutritionDocument,
   NutritionProduct,
   PortalState,
   RegionalNetwork,
+  UserProfile,
   WebsiteSettings,
 } from './types';
+
+function mapMasterFromDb(row: Record<string, unknown>): MasterItem {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    description: row.description ? String(row.description) : undefined,
+    active: row.active === undefined ? true : Boolean(row.active),
+    sortOrder: Number(row.sort_order ?? 0),
+  };
+}
 
 function mapDocFromDb(row: Record<string, unknown>): NutritionDocument {
   return {
     id: String(row.id),
     title: String(row.title),
     description: String(row.description ?? ''),
-    programCategory: row.program_category as NutritionDocument['programCategory'],
-    documentType: row.document_type as NutritionDocument['documentType'],
+    programCategory: String(row.program_category ?? ''),
+    documentType: String(row.document_type ?? ''),
     fileFormat: row.file_format as NutritionDocument['fileFormat'],
     fileSize: String(row.file_size ?? ''),
     uploadDate: String(row.upload_date ?? ''),
@@ -189,7 +201,7 @@ function mapDonationReportFromDb(row: Record<string, unknown>): DonationReport {
 
 function mapSettingsFromDb(row: Record<string, unknown>): Partial<WebsiteSettings> {
   return {
-    siteName: String(row.site_name ?? 'SAHABAT TENAGA PELAKSANA GIZI'),
+    siteName: String(row.site_name ?? 'SAHABAT TENAGA PELAKSANA GIZI PUSKESMAS'),
     tagline: String(row.tagline ?? ''),
     googleDriveFolderId: String(row.google_drive_folder_id ?? ''),
     googleDriveFolderUrl: String(row.google_drive_folder_url ?? ''),
@@ -204,6 +216,66 @@ function mapSettingsFromDb(row: Record<string, unknown>): Partial<WebsiteSetting
   };
 }
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+/**
+ * Tests connectivity against Supabase PostgreSQL and reports live row counts for core tables.
+ */
+export async function testSupabaseConnection(): Promise<{
+  ok: boolean;
+  message: string;
+  counts?: Record<string, number>;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      message: 'Variabel NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY belum diisi.',
+    };
+  }
+
+  try {
+    const [settingsRes, docsRes, catsRes, typesRes, artsRes] = await Promise.all([
+      client.from('website_settings').select('id', { count: 'exact', head: true }),
+      client.from('documents').select('id', { count: 'exact', head: true }),
+      client.from('program_categories').select('id', { count: 'exact', head: true }),
+      client.from('document_types').select('id', { count: 'exact', head: true }),
+      client.from('articles').select('id', { count: 'exact', head: true }),
+    ]);
+
+    const firstError =
+      settingsRes.error || docsRes.error || catsRes.error || typesRes.error || artsRes.error;
+    if (firstError) {
+      return {
+        ok: false,
+        message: `Terhubung ke server Supabase, namun skema tabel belum lengkap atau ditolak RLS: ${firstError.message}`,
+      };
+    }
+
+    return {
+      ok: true,
+      message: 'Koneksi Supabase PostgreSQL aktif dan semua tabel inti siap digunakan.',
+      counts: {
+        website_settings: settingsRes.count ?? 0,
+        program_categories: catsRes.count ?? 0,
+        document_types: typesRes.count ?? 0,
+        documents: docsRes.count ?? 0,
+        articles: artsRes.count ?? 0,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? `Gagal menghubungi Supabase: ${err.message}`
+          : 'Gagal menghubungi Supabase.',
+    };
+  }
+}
+
 /**
  * Fetches live public portal datasets from Supabase when configured.
  * Returns null cleanly when env vars are missing so the app remains usable in local demo mode.
@@ -213,6 +285,8 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   if (!client) return null;
 
   const [
+    catsRes,
+    typesRes,
     docsRes,
     artsRes,
     mediaRes,
@@ -225,6 +299,8 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
     reportsRes,
     settingsRes,
   ] = await Promise.all([
+    client.from('program_categories').select('*').order('sort_order', { ascending: true }),
+    client.from('document_types').select('*').order('sort_order', { ascending: true }),
     client.from('documents').select('*').order('upload_date', { ascending: false }),
     client.from('articles').select('*').order('published_at', { ascending: false }),
     client.from('educational_media').select('*').order('upload_date', { ascending: false }),
@@ -239,6 +315,12 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   ]);
 
   const partial: Partial<PortalState> = {};
+  if (catsRes.data && catsRes.data.length > 0) {
+    partial.programCategories = catsRes.data.map(mapMasterFromDb);
+  }
+  if (typesRes.data && typesRes.data.length > 0) {
+    partial.documentTypes = typesRes.data.map(mapMasterFromDb);
+  }
   if (docsRes.data && docsRes.data.length > 0) partial.documents = docsRes.data.map(mapDocFromDb);
   if (artsRes.data && artsRes.data.length > 0) partial.articles = artsRes.data.map(mapArticleFromDb);
   if (mediaRes.data && mediaRes.data.length > 0) partial.educationalMedia = mediaRes.data.map(mapMediaFromDb);
@@ -256,55 +338,503 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   return partial;
 }
 
-export async function insertDocumentInSupabase(doc: NutritionDocument): Promise<void> {
+// ---------- MASTER KATEGORI & MASTER JENIS DOKUMEN ----------
+export async function insertMasterItemInSupabase(
+  table: 'program_categories' | 'document_types',
+  item: Omit<MasterItem, 'id'>
+): Promise<MasterItem | null> {
   const client = getSupabaseClient();
-  if (!client) return;
-  await client.from('documents').insert({
-    title: doc.title,
-    description: doc.description,
-    program_category: doc.programCategory,
-    document_type: doc.documentType,
-    file_format: doc.fileFormat,
-    file_size: doc.fileSize,
-    file_name: doc.fileName,
-    drive_file_id: doc.driveFileId || null,
-    drive_view_url: doc.driveViewUrl || null,
-    drive_download_url: doc.driveDownloadUrl || null,
-    preview_sections: doc.previewSections,
-    author_name: doc.authorName,
-    published: doc.published,
-    upload_date: doc.uploadDate,
-  });
+  if (!client) return null;
+  const { data, error } = await client
+    .from(table)
+    .insert({
+      name: item.name,
+      description: item.description || '',
+      active: item.active,
+      sort_order: item.sortOrder,
+    })
+    .select('*')
+    .single();
+  if (error || !data) throw error || new Error('Insert master gagal');
+  return mapMasterFromDb(data);
 }
 
-export async function submitDonationInSupabase(record: DonationRecord): Promise<void> {
+export async function updateMasterItemInSupabase(
+  table: 'program_categories' | 'document_types',
+  id: string,
+  updates: Partial<MasterItem>
+): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
-  await client.from('donations').insert({
-    donor_name: record.donorName,
-    amount: record.amount,
-    donation_date: record.donationDate,
-    message: record.message,
-    proof_file_name: record.proofFileName || null,
-    proof_url: record.proofDataUrl || null,
-    status: 'pending',
-  });
+  if (!client || !isUuid(id)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.active !== undefined) payload.active = updates.active;
+  if (updates.sortOrder !== undefined) payload.sort_order = updates.sortOrder;
+  const { error } = await client.from(table).update(payload).eq('id', id);
+  if (error) throw error;
 }
 
+export async function deleteMasterItemInSupabase(
+  table: 'program_categories' | 'document_types',
+  id: string
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(id)) return;
+  const { error } = await client.from(table).delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ---------- DOCUMENTS ----------
+export async function insertDocumentInSupabase(doc: NutritionDocument): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('documents')
+    .insert({
+      title: doc.title,
+      description: doc.description,
+      program_category: doc.programCategory,
+      document_type: doc.documentType,
+      file_format: doc.fileFormat,
+      file_size: doc.fileSize,
+      file_name: doc.fileName,
+      drive_file_id: doc.driveFileId || null,
+      drive_view_url: doc.driveViewUrl || null,
+      drive_download_url: doc.driveDownloadUrl || null,
+      preview_sections: doc.previewSections,
+      author_name: doc.authorName,
+      published: doc.published,
+      upload_date: doc.uploadDate,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function updateDocumentInSupabase(
+  docId: string,
+  updates: Partial<NutritionDocument>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(docId)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.title !== undefined) payload.title = updates.title;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.programCategory !== undefined) payload.program_category = updates.programCategory;
+  if (updates.documentType !== undefined) payload.document_type = updates.documentType;
+  if (updates.fileFormat !== undefined) payload.file_format = updates.fileFormat;
+  if (updates.fileSize !== undefined) payload.file_size = updates.fileSize;
+  if (updates.fileName !== undefined) payload.file_name = updates.fileName;
+  if (updates.driveFileId !== undefined) payload.drive_file_id = updates.driveFileId || null;
+  if (updates.driveViewUrl !== undefined) payload.drive_view_url = updates.driveViewUrl || null;
+  if (updates.driveDownloadUrl !== undefined) payload.drive_download_url = updates.driveDownloadUrl || null;
+  if (updates.published !== undefined) payload.published = updates.published;
+  if (updates.previewSections !== undefined) payload.preview_sections = updates.previewSections;
+  const { error } = await client.from('documents').update(payload).eq('id', docId);
+  if (error) throw error;
+}
+
+export async function deleteDocumentInSupabase(docId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(docId)) return;
+  const { error } = await client.from('documents').delete().eq('id', docId);
+  if (error) throw error;
+}
+
+// ---------- ARTICLES ----------
+export async function insertArticleInSupabase(article: NutritionArticle): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('articles')
+    .insert({
+      slug: article.slug,
+      title: article.title,
+      excerpt: article.excerpt,
+      content: article.content,
+      category: article.category,
+      cover_image_url: article.coverImage || null,
+      cover_drive_file_id: article.coverDriveFileId || null,
+      palette_theme: article.paletteTheme,
+      author_name: article.authorName,
+      author_role: article.authorRole,
+      read_time_minutes: article.readTimeMinutes,
+      views: article.views,
+      featured: article.featured,
+      status: article.status,
+      tags: article.tags,
+      published_at: article.publishedAt,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function updateArticleInSupabase(
+  articleId: string,
+  updates: Partial<NutritionArticle>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(articleId)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.slug !== undefined) payload.slug = updates.slug;
+  if (updates.title !== undefined) payload.title = updates.title;
+  if (updates.excerpt !== undefined) payload.excerpt = updates.excerpt;
+  if (updates.content !== undefined) payload.content = updates.content;
+  if (updates.category !== undefined) payload.category = updates.category;
+  if (updates.coverImage !== undefined) payload.cover_image_url = updates.coverImage || null;
+  if (updates.coverDriveFileId !== undefined) payload.cover_drive_file_id = updates.coverDriveFileId || null;
+  if (updates.paletteTheme !== undefined) payload.palette_theme = updates.paletteTheme;
+  if (updates.readTimeMinutes !== undefined) payload.read_time_minutes = updates.readTimeMinutes;
+  if (updates.featured !== undefined) payload.featured = updates.featured;
+  if (updates.status !== undefined) payload.status = updates.status;
+  if (updates.tags !== undefined) payload.tags = updates.tags;
+  const { error } = await client.from('articles').update(payload).eq('id', articleId);
+  if (error) throw error;
+}
+
+export async function deleteArticleInSupabase(articleId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(articleId)) return;
+  const { error } = await client.from('articles').delete().eq('id', articleId);
+  if (error) throw error;
+}
+
+// ---------- EDUCATIONAL MEDIA ----------
+export async function insertMediaInSupabase(media: EducationalMedia): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('educational_media')
+    .insert({
+      title: media.title,
+      subtitle: media.subtitle,
+      description: media.description,
+      media_category: media.mediaCategory,
+      topic: media.topic,
+      file_format: media.fileFormat,
+      file_size: media.fileSize,
+      image_url: media.imageUrl || null,
+      drive_file_id: media.driveFileId || null,
+      drive_preview_url: media.drivePreviewUrl || null,
+      drive_download_url: media.driveDownloadUrl || null,
+      palette_theme: media.paletteTheme,
+      key_highlights: media.keyHighlights,
+      downloads: media.downloads,
+      published: media.published,
+      upload_date: media.uploadDate,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function updateMediaInSupabase(
+  mediaId: string,
+  updates: Partial<EducationalMedia>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(mediaId)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.title !== undefined) payload.title = updates.title;
+  if (updates.subtitle !== undefined) payload.subtitle = updates.subtitle;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.mediaCategory !== undefined) payload.media_category = updates.mediaCategory;
+  if (updates.topic !== undefined) payload.topic = updates.topic;
+  if (updates.fileFormat !== undefined) payload.file_format = updates.fileFormat;
+  if (updates.fileSize !== undefined) payload.file_size = updates.fileSize;
+  if (updates.imageUrl !== undefined) payload.image_url = updates.imageUrl || null;
+  if (updates.driveFileId !== undefined) payload.drive_file_id = updates.driveFileId || null;
+  if (updates.drivePreviewUrl !== undefined) payload.drive_preview_url = updates.drivePreviewUrl || null;
+  if (updates.driveDownloadUrl !== undefined) payload.drive_download_url = updates.driveDownloadUrl || null;
+  if (updates.paletteTheme !== undefined) payload.palette_theme = updates.paletteTheme;
+  if (updates.keyHighlights !== undefined) payload.key_highlights = updates.keyHighlights;
+  if (updates.published !== undefined) payload.published = updates.published;
+  const { error } = await client.from('educational_media').update(payload).eq('id', mediaId);
+  if (error) throw error;
+}
+
+export async function deleteMediaInSupabase(mediaId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(mediaId)) return;
+  const { error } = await client.from('educational_media').delete().eq('id', mediaId);
+  if (error) throw error;
+}
+
+// ---------- PRODUCTS ----------
+export async function insertProductInSupabase(product: NutritionProduct): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('products')
+    .insert({
+      title: product.title,
+      description: product.description,
+      category: product.category,
+      price: product.price,
+      image_url: product.imageUrl || null,
+      image_drive_file_id: product.imageDriveFileId || null,
+      palette_theme: product.paletteTheme,
+      shopee_url: product.shopeeUrl,
+      tokopedia_url: product.tokopediaUrl,
+      ekatalog_url: product.ekatalogUrl,
+      specs: product.specs,
+      in_stock: product.inStock,
+      featured: product.featured,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function updateProductInSupabase(
+  productId: string,
+  updates: Partial<NutritionProduct>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(productId)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.title !== undefined) payload.title = updates.title;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.category !== undefined) payload.category = updates.category;
+  if (updates.price !== undefined) payload.price = updates.price;
+  if (updates.imageUrl !== undefined) payload.image_url = updates.imageUrl || null;
+  if (updates.imageDriveFileId !== undefined) payload.image_drive_file_id = updates.imageDriveFileId || null;
+  if (updates.paletteTheme !== undefined) payload.palette_theme = updates.paletteTheme;
+  if (updates.shopeeUrl !== undefined) payload.shopee_url = updates.shopeeUrl;
+  if (updates.tokopediaUrl !== undefined) payload.tokopedia_url = updates.tokopediaUrl;
+  if (updates.ekatalogUrl !== undefined) payload.ekatalog_url = updates.ekatalogUrl;
+  if (updates.specs !== undefined) payload.specs = updates.specs;
+  if (updates.inStock !== undefined) payload.in_stock = updates.inStock;
+  if (updates.featured !== undefined) payload.featured = updates.featured;
+  const { error } = await client.from('products').update(payload).eq('id', productId);
+  if (error) throw error;
+}
+
+export async function deleteProductInSupabase(productId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(productId)) return;
+  const { error } = await client.from('products').delete().eq('id', productId);
+  if (error) throw error;
+}
+
+// ---------- DISCUSSIONS, COMMENTS & EVENTS ----------
+export async function insertDiscussionInSupabase(topic: DiscussionTopic): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('discussions')
+    .insert({
+      title: topic.title,
+      body: topic.body,
+      category: topic.category,
+      author_id: isUuid(topic.authorId) ? topic.authorId : null,
+      author_name: topic.authorName,
+      author_puskesmas: topic.authorPuskesmas,
+      province: topic.province,
+      likes: topic.likes,
+      liked_by_ids: topic.likedByIds,
+      saved_by_ids: topic.savedByIds,
+      is_best_practice: topic.isBestPractice,
+      impact_metric: topic.impactMetric || null,
+      status: topic.status,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function deleteDiscussionInSupabase(topicId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(topicId)) return;
+  const { error } = await client.from('discussions').delete().eq('id', topicId);
+  if (error) throw error;
+}
+
+export async function insertCommentInSupabase(comment: DiscussionComment): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(comment.topicId)) return null;
+  const { data, error } = await client
+    .from('comments')
+    .insert({
+      topic_id: comment.topicId,
+      parent_id: comment.parentId && isUuid(comment.parentId) ? comment.parentId : null,
+      author_id: isUuid(comment.authorId) ? comment.authorId : null,
+      author_name: comment.authorName,
+      author_puskesmas: comment.authorPuskesmas,
+      body: comment.body,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function deleteCommentInSupabase(commentId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(commentId)) return;
+  const { error } = await client.from('comments').delete().eq('id', commentId);
+  if (error) throw error;
+}
+
+export async function insertEventInSupabase(event: CommunityEvent): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('events')
+    .insert({
+      title: event.title,
+      type: event.type,
+      event_date: event.date,
+      event_time: event.time,
+      speaker: event.speaker,
+      platform: event.platform,
+      quota: event.quota,
+      description: event.description,
+      status: event.status,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function deleteEventInSupabase(eventId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(eventId)) return;
+  const { error } = await client.from('events').delete().eq('id', eventId);
+  if (error) throw error;
+}
+
+// ---------- DONATIONS & REPORTS ----------
+export async function submitDonationInSupabase(record: DonationRecord): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('donations')
+    .insert({
+      donor_name: record.donorName,
+      amount: record.amount,
+      donation_date: record.donationDate,
+      message: record.message,
+      proof_file_name: record.proofFileName || null,
+      proof_url: record.proofDataUrl || null,
+      status: 'pending',
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function updateDonationStatusInSupabase(
+  donationId: string,
+  status: DonationRecord['status']
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(donationId)) return;
+  const { error } = await client.from('donations').update({ status }).eq('id', donationId);
+  if (error) throw error;
+}
+
+export async function deleteDonationInSupabase(donationId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(donationId)) return;
+  const { error } = await client.from('donations').delete().eq('id', donationId);
+  if (error) throw error;
+}
+
+export async function insertDonationReportInSupabase(
+  report: DonationReport
+): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('donation_reports')
+    .insert({
+      period: report.period,
+      title: report.title,
+      category: report.category,
+      amount_used: report.amountUsed,
+      description: report.description,
+      report_date: report.date,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data ? String(data.id) : null;
+}
+
+export async function deleteDonationReportInSupabase(reportId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(reportId)) return;
+  const { error } = await client.from('donation_reports').delete().eq('id', reportId);
+  if (error) throw error;
+}
+
+// ---------- USERS & WEBSITE SETTINGS ----------
+export async function updateUserInSupabase(
+  userId: string,
+  updates: Partial<UserProfile>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(userId)) return;
+  const payload: Record<string, unknown> = {};
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.role !== undefined) payload.role = updates.role;
+  if (updates.puskesmas !== undefined) payload.puskesmas = updates.puskesmas;
+  if (updates.regency !== undefined) payload.regency = updates.regency;
+  if (updates.province !== undefined) payload.province = updates.province;
+  if (updates.bio !== undefined) payload.bio = updates.bio;
+  if (updates.active !== undefined) payload.active = updates.active;
+  const { error } = await client.from('users').update(payload).eq('id', userId);
+  if (error) throw error;
+}
+
+export async function upsertWebsiteSettingsInSupabase(
+  settings: Partial<WebsiteSettings>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const payload: Record<string, unknown> = { id: 'default' };
+  if (settings.siteName !== undefined) payload.site_name = settings.siteName;
+  if (settings.tagline !== undefined) payload.tagline = settings.tagline;
+  if (settings.googleDriveFolderId !== undefined)
+    payload.google_drive_folder_id = settings.googleDriveFolderId;
+  if (settings.googleDriveFolderUrl !== undefined)
+    payload.google_drive_folder_url = settings.googleDriveFolderUrl;
+  if (settings.qrisImageUrl !== undefined) payload.qris_image_url = settings.qrisImageUrl;
+  if (settings.bankName !== undefined) payload.bank_name = settings.bankName;
+  if (settings.accountNumber !== undefined) payload.account_number = settings.accountNumber;
+  if (settings.accountHolder !== undefined) payload.account_holder = settings.accountHolder;
+  if (settings.donationNote !== undefined) payload.donation_note = settings.donationNote;
+  if (settings.contactEmail !== undefined) payload.contact_email = settings.contactEmail;
+  if (settings.contactWhatsapp !== undefined) payload.contact_whatsapp = settings.contactWhatsapp;
+  const { error } = await client.from('website_settings').upsert(payload, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+// ---------- ATOMIC COUNTERS ----------
 export async function recordDocumentDownloadInSupabase(docId: string): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !isUuid(docId)) return;
   await client.rpc('increment_document_download', { doc_id: docId });
 }
 
 export async function recordArticleViewInSupabase(articleId: string): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !isUuid(articleId)) return;
   await client.rpc('increment_article_views', { article_id: articleId });
 }
 
 export async function recordMediaDownloadInSupabase(mediaId: string): Promise<void> {
   const client = getSupabaseClient();
-  if (!client) return;
+  if (!client || !isUuid(mediaId)) return;
   await client.rpc('increment_media_download', { media_id: mediaId });
 }

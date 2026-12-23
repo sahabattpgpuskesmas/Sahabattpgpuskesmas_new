@@ -1,9 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
-import {
-  OFFICIAL_LOGO_FULL_PATH,
-  OFFICIAL_LOGO_MARK_PATH,
-} from '@/lib/brand';
+import { OFFICIAL_LOGO_MARK_PATH } from '@/lib/brand';
 
 interface BrandLogoProps {
   compact?: boolean;
@@ -17,24 +14,32 @@ export function BrandLogo({
   size = 'md',
 }: BrandLogoProps) {
   if (variant === 'full') {
-    const fullDims =
+    const markSize =
       size === 'sm'
-        ? 'h-16 w-[69px]'
+        ? 'h-12 w-[67px]'
         : size === 'lg'
-          ? 'h-28 w-[121px] sm:h-32 sm:w-[138px]'
-          : 'h-24 w-[104px]';
+          ? 'h-20 w-[112px]'
+          : 'h-16 w-[89px]';
 
     return (
-      <div className={`relative shrink-0 select-none ${fullDims}`}>
-        <Image
-          src={OFFICIAL_LOGO_FULL_PATH}
-          alt="Logo Resmi Sahabat Tenaga Pelaksana Gizi"
-          fill
-          sizes="160px"
-          className="object-contain"
-          referrerPolicy="no-referrer"
-          priority
-        />
+      <div className="flex flex-col items-center text-center select-none">
+        <div className={`relative shrink-0 ${markSize}`}>
+          <Image
+            src={OFFICIAL_LOGO_MARK_PATH}
+            alt="Logo Sahabat Tenaga Pelaksana Gizi Puskesmas"
+            fill
+            sizes="120px"
+            className="object-contain"
+            referrerPolicy="no-referrer"
+            priority
+          />
+        </div>
+        <span className="mt-1.5 font-display text-lg font-extrabold tracking-tight text-slate-900 leading-none">
+          SAHABAT
+        </span>
+        <span className="mt-1 text-[9px] font-bold tracking-[0.06em] text-teal-700 leading-tight max-w-[160px]">
+          TENAGA PELAKSANA GIZI PUSKESMAS
+        </span>
       </div>
     );
   }
@@ -51,7 +56,7 @@ export function BrandLogo({
       <div className={`relative shrink-0 ${markDims}`}>
         <Image
           src={OFFICIAL_LOGO_MARK_PATH}
-          alt="Logo Sahabat Tenaga Pelaksana Gizi"
+          alt="Logo Sahabat Tenaga Pelaksana Gizi Puskesmas"
           fill
           sizes="68px"
           className="object-contain"
@@ -72,8 +77,8 @@ export function BrandLogo({
           SAHABAT
         </span>
         {!compact && (
-          <span className="mt-1 text-[9px] sm:text-[10px] font-bold tracking-[0.06em] text-teal-700 whitespace-nowrap">
-            TENAGA PELAKSANA GIZI
+          <span className="mt-1 text-[8.5px] sm:text-[10px] font-bold tracking-[0.04em] sm:tracking-[0.05em] text-teal-700 whitespace-nowrap">
+            TENAGA PELAKSANA GIZI PUSKESMAS
           </span>
         )}
       </div>

@@ -7,6 +7,7 @@ import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { AuthModal } from './AuthModal';
+import { DonationDownloadModal } from './DonationDownloadModal';
 import { PortalOverlays } from './PortalOverlays';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <GlobalSearchModal />
         <AuthModal />
+        <DonationDownloadModal />
         <PortalOverlays />
       </AppStoreProvider>
     </MotionConfig>

@@ -19,45 +19,35 @@ import {
 import { useAppStore } from '@/components/AppStoreProvider';
 import { DocumentFormatBadge } from '@/components/VisualArtwork';
 import { DocumentType, FileFormat, NutritionDocument, ProgramCategory } from '@/lib/types';
-import { downloadNutritionDocument, formatDateID } from '@/lib/download-helper';
+import { formatDateID } from '@/lib/download-helper';
 import { buildDrivePreviewUrl, buildDriveViewUrl } from '@/lib/google-drive';
-
-const PROGRAM_CATEGORIES: ProgramCategory[] = [
-  'PMT',
-  'Stunting',
-  'Gizi Balita',
-  'Gizi Remaja',
-  'Gizi Ibu Hamil & Menyusui',
-  'Gizi Masyarakat',
-  'Surveilans Gizi',
-];
-
-const DOCUMENT_TYPES: DocumentType[] = [
-  'SOP',
-  'Pedoman',
-  'Formulir',
-  'Format Laporan',
-  'Bahan Presentasi',
-  'Regulasi',
-  'Buku Panduan',
-];
 
 const FILE_FORMATS: FileFormat[] = ['PDF', 'DOC', 'XLS', 'PPT'];
 const ITEMS_PER_PAGE = 5;
 
 function DokumenPageContent() {
-  const { state, incrementDocumentDownload, notify } = useAppStore();
+  const { state, requestDocumentDownload } = useAppStore();
   const searchParams = useSearchParams();
   const qParam = searchParams.get('q') || '';
-  const progParam = searchParams.get('program') as ProgramCategory | null;
-  const typeParam = searchParams.get('type') as DocumentType | null;
+  const progParam = searchParams.get('program');
+  const typeParam = searchParams.get('type');
+
+  const programCategories = useMemo(
+    () => state.programCategories.filter((c) => c.active).map((c) => c.name),
+    [state.programCategories]
+  );
+
+  const documentTypes = useMemo(
+    () => state.documentTypes.filter((t) => t.active).map((t) => t.name),
+    [state.documentTypes]
+  );
 
   const [query, setQuery] = useState(qParam);
   const [selectedPrograms, setSelectedPrograms] = useState<ProgramCategory[]>(
-    progParam && PROGRAM_CATEGORIES.includes(progParam) ? [progParam] : []
+    progParam ? [progParam] : []
   );
   const [selectedTypes, setSelectedTypes] = useState<DocumentType[]>(
-    typeParam && DOCUMENT_TYPES.includes(typeParam) ? [typeParam] : []
+    typeParam ? [typeParam] : []
   );
   const [selectedFormat, setSelectedFormat] = useState<FileFormat | 'ALL'>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'popular' | 'title'>('newest');
@@ -132,13 +122,7 @@ function DokumenPageContent() {
   };
 
   const handleDownload = (doc: NutritionDocument) => {
-    downloadNutritionDocument(doc);
-    incrementDocumentDownload(doc.id);
-    notify({
-      type: 'success',
-      title: 'Mengunduh dokumen...',
-      description: `${doc.title} (${doc.fileFormat})`,
-    });
+    requestDocumentDownload(doc);
   };
 
   return (
@@ -248,7 +232,7 @@ function DokumenPageContent() {
                 <span className="text-xs text-slate-400 tabular-nums">({publishedDocs.length})</span>
               </label>
 
-              {PROGRAM_CATEGORIES.map((cat) => {
+              {programCategories.map((cat) => {
                 const count = publishedDocs.filter((d) => d.programCategory === cat).length;
                 return (
                   <label
@@ -277,7 +261,7 @@ function DokumenPageContent() {
               Jenis Dokumen
             </h2>
             <div className="mt-3 space-y-2">
-              {DOCUMENT_TYPES.map((type) => {
+              {documentTypes.map((type) => {
                 const count = publishedDocs.filter((d) => d.documentType === type).length;
                 return (
                   <label

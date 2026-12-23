@@ -13,13 +13,14 @@ import {
   FolderOpen,
   Heart,
   Image as ImageIcon,
-  QrCode,
+  Lightbulb,
   Search,
   ShoppingCart,
   Users,
 } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { HERO_IMAGE } from '@/lib/seed-data';
+import { DONATION_POSTER_PATH } from '@/lib/brand';
 import { YouTubeSection } from './YouTubeSection';
 import {
   DocumentFormatBadge,
@@ -28,7 +29,6 @@ import {
 } from './VisualArtwork';
 import {
   downloadEducationalMedia,
-  downloadNutritionDocument,
   formatDateID,
 } from '@/lib/download-helper';
 
@@ -76,12 +76,12 @@ const MAIN_SHORTCUTS = [
     icon: <Users className="h-7 w-7" aria-hidden="true" />,
   },
   {
-    title: 'Donasi Pengembangan',
-    subtitle: 'Dukung Portal',
-    href: '/donasi',
+    title: 'Inovasi Gizi Puskesmas',
+    subtitle: 'Praktik Baik & Konsultasi WA',
+    href: '/inovasi',
     bg: 'bg-[#FCECF2] hover:bg-[#F9DCE7]',
-    iconColor: 'text-pink-600',
-    icon: <Heart className="h-7 w-7" aria-hidden="true" />,
+    iconColor: 'text-rose-600',
+    icon: <Lightbulb className="h-7 w-7" aria-hidden="true" />,
   },
 ];
 
@@ -89,7 +89,7 @@ export function HomePageClient() {
   const {
     state,
     openGlobalSearch,
-    incrementDocumentDownload,
+    requestDocumentDownload,
     incrementMediaDownload,
     notify,
   } = useAppStore();
@@ -245,15 +245,7 @@ export function HomePageClient() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      downloadNutritionDocument(doc);
-                      incrementDocumentDownload(doc.id);
-                      notify({
-                        type: 'success',
-                        title: 'Dokumen diunduh',
-                        description: doc.title,
-                      });
-                    }}
+                    onClick={() => requestDocumentDownload(doc)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-600 hover:text-white transition-colors"
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -294,22 +286,13 @@ export function HomePageClient() {
                 </p>
               </div>
 
-              <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-teal-200 bg-white p-2 text-center shadow-xs">
-                {state.settings.qrisImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={state.settings.qrisImageUrl}
-                    alt="QRIS Donasi Sahabat Tenaga Pelaksana Gizi"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <>
-                    <QrCode className="h-9 w-9 text-teal-600" aria-hidden="true" />
-                    <span className="mt-1.5 text-[10px] font-semibold leading-tight text-slate-600">
-                      QRIS Resmi diatur Admin
-                    </span>
-                  </>
-                )}
+              <div className="flex h-36 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-teal-200 bg-white p-1 shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={state.settings.qrisImageUrl?.trim() || DONATION_POSTER_PATH}
+                  alt="Poster Donasi Sukarela QRIS & BANK BRI Ilham Rusting"
+                  className="h-full w-full object-contain"
+                />
               </div>
             </div>
 

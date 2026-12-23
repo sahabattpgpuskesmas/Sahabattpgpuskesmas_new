@@ -18,24 +18,24 @@ export const metadata: Metadata = {
     apple: '/images/sahabat-tpg-mark.png',
   },
   title: {
-    default: 'Sahabat Tenaga Pelaksana Gizi – Pusat Referensi TPG Puskesmas',
-    template: '%s | Sahabat Tenaga Pelaksana Gizi',
+    default: 'Sahabat Tenaga Pelaksana Gizi Puskesmas – Pusat Referensi TPG',
+    template: '%s | Sahabat Tenaga Pelaksana Gizi Puskesmas',
   },
   description:
-    'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia. Akses dokumen SOP gizi gratis, artikel inovasi, media edukasi KIE, katalog alat peraga, dan komunitas TPG.',
+    'Pusat Referensi, Edukasi, Inovasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia. Akses dokumen SOP gizi gratis, artikel inovasi, media edukasi KIE, katalog alat peraga, dan komunitas TPG.',
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    siteName: 'Sahabat Tenaga Pelaksana Gizi',
-    title: 'Sahabat Tenaga Pelaksana Gizi – Pusat Referensi TPG Puskesmas',
+    siteName: 'Sahabat Tenaga Pelaksana Gizi Puskesmas',
+    title: 'Sahabat Tenaga Pelaksana Gizi Puskesmas – Pusat Referensi TPG',
     description:
-      'Akses dokumen SOP gizi gratis, media edukasi KIE, artikel inovasi, katalog produk, dan komunitas Tenaga Pelaksana Gizi Puskesmas Indonesia.',
+      'Akses dokumen SOP gizi gratis, inovasi gizi Puskesmas, media edukasi KIE, artikel, katalog produk, dan komunitas Tenaga Pelaksana Gizi Puskesmas Indonesia.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sahabat Tenaga Pelaksana Gizi',
+    title: 'Sahabat Tenaga Pelaksana Gizi Puskesmas',
     description:
-      'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
+      'Pusat Referensi, Edukasi, Inovasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
   },
 };
 

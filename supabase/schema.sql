@@ -43,6 +43,28 @@ create table if not exists public.users (
   updated_at timestamptz not null default now()
 );
 
+-- 2.1b program_categories (master kategori program gizi)
+create table if not exists public.program_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 2.1c document_types (master jenis dokumen gizi)
+create table if not exists public.document_types (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- 2.2 documents (metadata dokumen gizi; berkas disimpan di Google Drive)
 create table if not exists public.documents (
   id uuid primary key default gen_random_uuid(),
@@ -244,18 +266,18 @@ create table if not exists public.notifications (
 -- 2.14 website_settings (QRIS, rekening resmi, folder Google Drive)
 create table if not exists public.website_settings (
   id text primary key default 'default',
-  site_name text not null default 'SAHABAT TENAGA PELAKSANA GIZI',
+  site_name text not null default 'SAHABAT TENAGA PELAKSANA GIZI PUSKESMAS',
   tagline text not null default 'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
   google_drive_folder_id text not null default '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
   google_drive_folder_url text not null default 'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?usp=sharing',
   qris_drive_file_id text default '',
-  qris_image_url text not null default '',
-  bank_name text not null default '',
-  account_number text not null default '',
-  account_holder text not null default '',
-  donation_note text not null default 'Donasi bersifat sukarela dan dicatat secara transparan untuk pengembangan website, dokumen gizi gratis, media edukasi, dan kegiatan komunitas TPG.',
-  contact_email text not null default 'kontak@sahabattpg.id',
-  contact_whatsapp text not null default '',
+  qris_image_url text not null default '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png',
+  bank_name text not null default 'BANK BRI',
+  account_number text not null default '4901 0100 0308 505',
+  account_holder text not null default 'ILHAM RUSTING',
+  donation_note text not null default 'Donasi bersifat sukarela, tidak ada nominal minimal. Meskipun tidak melakukan donasi, seluruh dokumen gizi tetap dapat diunduh secara GRATIS.',
+  contact_email text not null default 'sahabattpgpuskesmas@gmail.com',
+  contact_whatsapp text not null default '085397812593',
   total_visits integer not null default 0 check (total_visits >= 0),
   updated_at timestamptz not null default now()
 );
@@ -288,7 +310,7 @@ declare
   tbl text;
 begin
   for tbl in select unnest(array[
-    'users','documents','articles','educational_media','products',
+    'users','program_categories','document_types','documents','articles','educational_media','products',
     'discussions','events','donations','website_settings'
   ]) loop
     execute format('drop trigger if exists trg_%I_updated_at on public.%I;', tbl, tbl);
@@ -389,6 +411,8 @@ $$;
 
 -- 7. ENABLE RLS & POLICIES ON ALL TABLES
 alter table public.users enable row level security;
+alter table public.program_categories enable row level security;
+alter table public.document_types enable row level security;
 alter table public.documents enable row level security;
 alter table public.articles enable row level security;
 alter table public.educational_media enable row level security;
@@ -419,6 +443,20 @@ create policy users_update_self_no_role_change on public.users
 drop policy if exists users_admin_delete on public.users;
 create policy users_admin_delete on public.users
   for delete using (public.is_admin());
+
+-- program_categories (publik baca, hanya admin tulis)
+drop policy if exists program_categories_public_read on public.program_categories;
+create policy program_categories_public_read on public.program_categories for select using (true);
+drop policy if exists program_categories_admin_all on public.program_categories;
+create policy program_categories_admin_all on public.program_categories
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- document_types (publik baca, hanya admin tulis)
+drop policy if exists document_types_public_read on public.document_types;
+create policy document_types_public_read on public.document_types for select using (true);
+drop policy if exists document_types_admin_all on public.document_types;
+create policy document_types_admin_all on public.document_types
+  for all using (public.is_admin()) with check (public.is_admin());
 
 -- documents
 drop policy if exists docs_public_read on public.documents;

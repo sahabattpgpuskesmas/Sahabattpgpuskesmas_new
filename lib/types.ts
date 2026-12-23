@@ -13,23 +13,17 @@ export interface UserProfile {
   bio?: string;
 }
 
-export type ProgramCategory =
-  | 'PMT'
-  | 'Stunting'
-  | 'Gizi Balita'
-  | 'Gizi Remaja'
-  | 'Gizi Ibu Hamil & Menyusui'
-  | 'Gizi Masyarakat'
-  | 'Surveilans Gizi';
+export interface MasterItem {
+  id: string;
+  name: string;
+  description?: string;
+  active: boolean;
+  sortOrder: number;
+}
 
-export type DocumentType =
-  | 'SOP'
-  | 'Pedoman'
-  | 'Formulir'
-  | 'Format Laporan'
-  | 'Bahan Presentasi'
-  | 'Regulasi'
-  | 'Buku Panduan';
+export type ProgramCategory = string;
+
+export type DocumentType = string;
 
 export type FileFormat = 'PDF' | 'DOC' | 'XLS' | 'PPT';
 
@@ -259,6 +253,8 @@ export interface WebsiteSettings {
 export interface PortalState {
   users: UserProfile[];
   currentUserId: string | null;
+  programCategories: MasterItem[];
+  documentTypes: MasterItem[];
   documents: NutritionDocument[];
   articles: NutritionArticle[];
   educationalMedia: EducationalMedia[];
