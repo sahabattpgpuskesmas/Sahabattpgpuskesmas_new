@@ -181,17 +181,17 @@ export function HomePageClient() {
             <Link
               key={card.href}
               href={card.href}
-              className={`group flex flex-col items-center justify-center rounded-2xl p-5 text-center transition-all duration-200 hover:-translate-y-0.5 shadow-xs ${card.bg}`}
+              className={`group flex h-full flex-col items-center justify-start rounded-2xl px-4 py-5 text-center transition-all duration-200 hover:-translate-y-0.5 shadow-xs ${card.bg}`}
             >
               <div
-                className={`flex h-12 w-12 items-center justify-center rounded-xl bg-white/85 shadow-xs transition-transform group-hover:scale-105 ${card.iconColor}`}
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/85 shadow-xs transition-transform group-hover:scale-105 ${card.iconColor}`}
               >
                 {card.icon}
               </div>
               <h2 className="mt-3 font-display text-sm font-bold leading-snug text-slate-900">
                 {card.title}
               </h2>
-              <p className="mt-0.5 text-xs font-medium text-slate-600">{card.subtitle}</p>
+              <p className="mt-1 text-xs font-medium leading-snug text-slate-600">{card.subtitle}</p>
             </Link>
           ))}
         </div>

@@ -46,13 +46,13 @@ export function BrandLogo({
 
   const markDims =
     size === 'sm'
-      ? 'h-8 w-[45px]'
+      ? 'h-8 w-[44px]'
       : size === 'lg'
         ? 'h-12 w-[67px]'
-        : 'h-9 w-[50px] sm:h-10 sm:w-[56px]';
+        : 'h-8 w-[44px] sm:h-10 sm:w-[56px]';
 
   return (
-    <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 select-none">
+    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 select-none">
       <div className={`relative shrink-0 ${markDims}`}>
         <Image
           src={OFFICIAL_LOGO_MARK_PATH}
@@ -64,20 +64,20 @@ export function BrandLogo({
           priority
         />
       </div>
-      <div className="flex flex-col leading-none">
+      <div className="flex flex-col leading-none min-w-0">
         <span
           className={`font-display font-extrabold tracking-tight text-slate-900 whitespace-nowrap ${
             size === 'sm'
               ? 'text-sm sm:text-base'
               : size === 'lg'
                 ? 'text-lg sm:text-xl'
-                : 'text-base sm:text-[17px]'
+                : 'text-[15px] sm:text-[17px]'
           }`}
         >
           SAHABAT
         </span>
         {!compact && (
-          <span className="mt-1 text-[8.5px] sm:text-[10px] font-bold tracking-[0.04em] sm:tracking-[0.05em] text-teal-700 whitespace-nowrap">
+          <span className="mt-0.5 sm:mt-1 text-[8px] sm:text-[10px] font-bold tracking-[0.03em] sm:tracking-[0.05em] text-teal-700 leading-tight sm:whitespace-nowrap">
             TENAGA PELAKSANA GIZI PUSKESMAS
           </span>
         )}

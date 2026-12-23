@@ -392,7 +392,7 @@ export function AdminAppManagementTab() {
               <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {supabaseStatus.configured
                   ? 'Seluruh fitur portal (Dokumen, Artikel, Media, Produk, Komunitas, Donasi, Pengaturan, dan Master Data) terhubung langsung ke Supabase.'
-                  : 'Saat ini kredensial Supabase belum diisi sehingga aplikasi berjalan dalam Mode Demonstrasi Lokal. Ikuti panduan koneksi di bawah untuk mengaktifkan Supabase live.'}
+                  : 'Kredensial Supabase belum terpasang pada .env.local atau environment server. Ikuti panduan koneksi di bawah untuk mengaktifkan Supabase live.'}
               </p>
             </div>
           </div>
@@ -404,7 +404,7 @@ export function AdminAppManagementTab() {
                 : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
             }`}
           >
-            {supabaseStatus.configured ? 'Supabase Aktif' : 'Mode Demonstrasi Lokal'}
+            {supabaseStatus.configured ? 'Supabase Aktif' : 'Supabase Belum Terhubung'}
           </span>
         </div>
 
@@ -507,7 +507,7 @@ export function AdminAppManagementTab() {
             },
             {
               title: '5. Tetapkan Akun Administrator Pertama',
-              desc: 'Setelah membuat akun di menu Authentication → Users Supabase, ubah kolom role menjadi "administrator" pada tabel public.users agar memiliki akses tulis penuh sesuai RLS.',
+              desc: "Setelah membuat akun di menu Authentication → Users Supabase, jalankan SQL: update public.users set role = 'administrator' where email = 'EMAIL_ADMIN_ANDA'; pada SQL Editor agar memiliki akses penuh sesuai RLS.",
             },
           ].map((step) => (
             <li

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Plus,
   QrCode,
-  RotateCcw,
   Save,
   Trash2,
   Upload,
@@ -585,7 +584,6 @@ export function AdminUsersSettingsTab() {
     updateUserByAdmin,
     deleteUserByAdmin,
     updateWebsiteSettings,
-    resetDemoData,
     requestConfirm,
   } = useAppStore();
 
@@ -622,9 +620,12 @@ export function AdminUsersSettingsTab() {
         <div className="flex items-center gap-2">
           <UserPlus className="h-5 w-5 text-teal-600" />
           <h2 className="font-display text-base font-bold text-slate-900">
-            Tambah Pengguna Baru
+            Tambah Profil Pengguna
           </h2>
         </div>
+        <p className="mt-2 text-xs text-slate-500 leading-relaxed">
+          Akun login dibuat melalui menu <strong>Authentication → Users</strong> di dashboard Supabase atau formulir <strong>Daftar Anggota</strong>. Tabel di bawah menampilkan dan memperbarui peran (<code className="font-mono">administrator</code>, <code className="font-mono">editor</code>, <code className="font-mono">anggota</code>) pada tabel <code className="font-mono">public.users</code>.
+        </p>
         <form onSubmit={handleAddUser} className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           <input
             type="text"
@@ -752,7 +753,7 @@ export function AdminUsersSettingsTab() {
         </div>
       </section>
 
-      {/* General Site Settings & Reset Demo */}
+      {/* General Site Settings */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
         <h3 className="font-display text-sm font-bold text-slate-900">
           Pengaturan Umum Website
@@ -777,24 +778,7 @@ export function AdminUsersSettingsTab() {
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() =>
-              requestConfirm({
-                title: 'Reset Data Demonstrasi?',
-                description:
-                  'Semua perubahan lokal yang dibuat selama sesi pengujian akan dikembalikan ke data awal.',
-                confirmLabel: 'Reset Data',
-                danger: true,
-                onConfirm: resetDemoData,
-              })
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Data Demonstrasi
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={() => updateWebsiteSettings({ contactEmail, tagline })}

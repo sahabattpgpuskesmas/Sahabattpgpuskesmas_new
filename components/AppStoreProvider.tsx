@@ -18,7 +18,7 @@ import {
   WebsiteSettings,
 } from '@/lib/types';
 import { INITIAL_PORTAL_STATE } from '@/lib/seed-data';
-import { getSupabaseRuntimeStatus, SupabaseRuntimeStatus } from '@/lib/supabase';
+import { getSupabaseClient, getSupabaseRuntimeStatus, SupabaseRuntimeStatus } from '@/lib/supabase';
 import {
   deleteArticleInSupabase,
   deleteCommentInSupabase,
@@ -30,7 +30,9 @@ import {
   deleteMasterItemInSupabase,
   deleteMediaInSupabase,
   deleteProductInSupabase,
+  fetchAllUsersFromSupabase,
   fetchPortalStateFromSupabase,
+  fetchUserProfileFromSupabase,
   insertArticleInSupabase,
   insertCommentInSupabase,
   insertDiscussionInSupabase,
@@ -43,6 +45,9 @@ import {
   recordArticleViewInSupabase,
   recordDocumentDownloadInSupabase,
   recordMediaDownloadInSupabase,
+  signInWithSupabase,
+  signOutFromSupabase,
+  signUpWithSupabase,
   submitDonationInSupabase,
   updateArticleInSupabase,
   updateDocumentInSupabase,
@@ -99,16 +104,19 @@ interface AppStoreContextValue {
   requestConfirm: (options: ConfirmDialogOptions) => void;
   closeConfirm: () => void;
 
-  // Auth actions
-  loginWithEmail: (email: string) => { ok: boolean; error?: string };
-  loginAsDemoRole: (role: 'administrator' | 'editor' | 'anggota') => void;
+  // Auth actions (Supabase Auth)
+  loginWithEmail: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; role?: UserProfile['role']; error?: string }>;
   registerUser: (input: {
     name: string;
     email: string;
+    password: string;
     puskesmas: string;
     regency: string;
     province: string;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }>;
   logout: () => void;
   updateCurrentUserProfile: (updates: Partial<Pick<UserProfile, 'name' | 'puskesmas' | 'regency' | 'province' | 'bio'>>) => void;
 
@@ -184,13 +192,20 @@ interface AppStoreContextValue {
   markNotificationRead: (notifId: string) => void;
   markAllNotificationsRead: () => void;
   updateWebsiteSettings: (updates: Partial<WebsiteSettings>) => void;
-  resetDemoData: () => void;
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function upsertUserProfile(list: UserProfile[], profile: UserProfile): UserProfile[] {
+  const exists = list.some((u) => u.id === profile.id);
+  if (exists) {
+    return list.map((u) => (u.id === profile.id ? profile : u));
+  }
+  return [profile, ...list];
 }
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
@@ -207,6 +222,36 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const supabaseStatus = useMemo(() => getSupabaseRuntimeStatus(), []);
 
   useEffect(() => {
+    const RELOAD_KEY = 'sahabat_tpg_chunk_reload_at';
+    const tryReloadOnce = (reason: unknown) => {
+      const msg =
+        reason instanceof Error
+          ? `${reason.name}: ${reason.message}`
+          : typeof reason === 'string'
+            ? reason
+            : '';
+      if (!msg.includes('ChunkLoadError') && !msg.includes('Loading chunk')) return;
+      try {
+        const last = Number(window.sessionStorage.getItem(RELOAD_KEY) || '0');
+        if (Date.now() - last < 15000) return;
+        window.sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+      } catch {
+        // Ignore storage errors inside restricted iframes
+      }
+    };
+
+    const onError = (event: ErrorEvent) => tryReloadOnce(event.error || event.message);
+    const onRejection = (event: PromiseRejectionEvent) => tryReloadOnce(event.reason);
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -217,11 +262,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           if (parsed && typeof parsed === 'object') {
             setState((prev) => ({
               ...prev,
-              currentUserId:
-                parsed.currentUserId === null || typeof parsed.currentUserId === 'string'
+              currentUserId: supabaseStatus.configured
+                ? prev.currentUserId
+                : parsed.currentUserId === null || typeof parsed.currentUserId === 'string'
                   ? parsed.currentUserId
                   : prev.currentUserId,
-              users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : prev.users,
+              users: supabaseStatus.configured
+                ? prev.users
+                : Array.isArray(parsed.users) && parsed.users.length > 0
+                  ? parsed.users
+                  : prev.users,
               programCategories:
                 Array.isArray(parsed.programCategories) && parsed.programCategories.length > 0
                   ? parsed.programCategories
@@ -274,7 +324,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [supabaseStatus.configured]);
 
   useEffect(() => {
     if (!supabaseStatus.configured) return;
@@ -289,10 +339,109 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         }));
       })
       .catch(() => {
-        // Keep local fallback state cleanly if Supabase tables are not ready yet
+        // Keep current state cleanly if Supabase tables are empty or unavailable
       });
     return () => {
       cancelled = true;
+    };
+  }, [supabaseStatus.configured]);
+
+  useEffect(() => {
+    if (!supabaseStatus.configured) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    let cancelled = false;
+
+    const syncSessionUser = async (
+      userId: string | null,
+      fallbackEmail?: string,
+      metadata?: Record<string, unknown>
+    ) => {
+      try {
+        if (!userId) {
+          if (!cancelled) {
+            setState((prev) => (prev.currentUserId === null ? prev : { ...prev, currentUserId: null }));
+          }
+          return;
+        }
+
+        const fetched = await fetchUserProfileFromSupabase(userId).catch(() => null);
+        const profile: UserProfile = fetched || {
+          id: userId,
+          name: String(metadata?.name || fallbackEmail?.split('@')[0] || 'Pengguna'),
+          email: fallbackEmail || '',
+          role: 'anggota',
+          puskesmas: String(metadata?.puskesmas || ''),
+          regency: String(metadata?.regency || ''),
+          province: String(metadata?.province || ''),
+          active: true,
+          joinedAt: new Date().toISOString().slice(0, 10),
+        };
+
+        if (cancelled) return;
+
+        if (!profile.active) {
+          await client.auth.signOut().catch(() => undefined);
+          if (!cancelled) {
+            setState((prev) => ({ ...prev, currentUserId: null }));
+          }
+          return;
+        }
+
+        let allUsers: UserProfile[] | null = null;
+        if (profile.role === 'administrator') {
+          allUsers = await fetchAllUsersFromSupabase().catch(() => null);
+        }
+        if (cancelled) return;
+
+        setState((prev) => ({
+          ...prev,
+          currentUserId: profile.id,
+          users:
+            allUsers && allUsers.length > 0
+              ? upsertUserProfile(allUsers, profile)
+              : upsertUserProfile(prev.users, profile),
+        }));
+      } catch {
+        if (!cancelled) {
+          setState((prev) => ({ ...prev, currentUserId: null }));
+        }
+      }
+    };
+
+    void client.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setState((prev) => (prev.currentUserId === null ? prev : { ...prev, currentUserId: null }));
+          return;
+        }
+        const user = data.session?.user;
+        void syncSessionUser(
+          user?.id ?? null,
+          user?.email,
+          user?.user_metadata as Record<string, unknown> | undefined
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState((prev) => (prev.currentUserId === null ? prev : { ...prev, currentUserId: null }));
+        }
+      });
+
+    const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      void syncSessionUser(
+        user?.id ?? null,
+        user?.email,
+        user?.user_metadata as Record<string, unknown> | undefined
+      );
+    });
+
+    return () => {
+      cancelled = true;
+      authListener.subscription.unsubscribe();
     };
   }, [supabaseStatus.configured]);
 
@@ -360,91 +509,94 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = currentRole === 'administrator';
   const isEditorOrAdmin = currentRole === 'administrator' || currentRole === 'editor';
 
-  // Auth
+  // Auth (Supabase Auth Only)
   const loginWithEmail = useCallback(
-    (email: string) => {
-      const normalized = email.trim().toLowerCase();
-      const found = state.users.find((u) => u.email.toLowerCase() === normalized);
-      if (!found) {
-        return { ok: false, error: 'Email belum terdaftar. Silakan daftar akun baru atau pilih akun demo.' };
+    async (
+      email: string,
+      password: string
+    ): Promise<{ ok: boolean; role?: UserProfile['role']; error?: string }> => {
+      const result = await signInWithSupabase(email, password);
+      if (!result.ok || !result.profile) {
+        return { ok: false, error: result.error || 'Gagal masuk dengan akun Supabase.' };
       }
-      if (!found.active) {
-        return { ok: false, error: 'Akun Anda sedang dinonaktifkan oleh Administrator.' };
+      const profile = result.profile;
+      let allUsers: UserProfile[] | null = null;
+      if (profile.role === 'administrator') {
+        allUsers = await fetchAllUsersFromSupabase();
       }
-      setState((prev) => ({ ...prev, currentUserId: found.id }));
-      setAuthModalOpen(false);
-      notify({
-        type: 'success',
-        title: `Selamat datang kembali, ${found.name}`,
-        description: `Masuk sebagai ${found.role.toUpperCase()} (${found.puskesmas}).`,
-      });
-      return { ok: true };
-    },
-    [state.users, notify]
-  );
-
-  const loginAsDemoRole = useCallback(
-    (role: 'administrator' | 'editor' | 'anggota') => {
-      const found = state.users.find((u) => u.role === role && u.active);
-      if (!found) return;
-      setState((prev) => ({ ...prev, currentUserId: found.id }));
-      setAuthModalOpen(false);
-      notify({
-        type: 'success',
-        title: `Masuk sebagai ${found.name}`,
-        description: `Hak akses aktif: ${role === 'administrator' ? 'Administrator' : role === 'editor' ? 'Editor / Kontributor' : 'Anggota Komunitas'}.`,
-      });
-    },
-    [state.users, notify]
-  );
-
-  const registerUser = useCallback(
-    (input: { name: string; email: string; puskesmas: string; regency: string; province: string }) => {
-      const normalized = input.email.trim().toLowerCase();
-      if (state.users.some((u) => u.email.toLowerCase() === normalized)) {
-        return { ok: false, error: 'Email sudah digunakan. Silakan masuk menggunakan akun tersebut.' };
-      }
-      const newUser: UserProfile = {
-        id: makeId('usr'),
-        name: input.name.trim(),
-        email: normalized,
-        role: 'anggota',
-        puskesmas: input.puskesmas.trim(),
-        regency: input.regency.trim(),
-        province: input.province.trim(),
-        active: true,
-        joinedAt: new Date().toISOString().slice(0, 10),
-        bio: 'Anggota baru komunitas Sahabat Tenaga Pelaksana Gizi.',
-      };
       setState((prev) => ({
         ...prev,
-        users: [newUser, ...prev.users],
-        currentUserId: newUser.id,
-        notifications: [
-          {
-            id: makeId('notif'),
-            title: 'Selamat Bergabung di Sahabat TPG',
-            message: `Akun Anda atas nama ${newUser.name} kini aktif sebagai Anggota Komunitas.`,
-            createdAt: 'Baru saja',
-            read: false,
-            targetHref: '/komunitas',
-            type: 'system',
-          },
-          ...prev.notifications,
-        ],
+        currentUserId: profile.id,
+        users:
+          allUsers && allUsers.length > 0
+            ? upsertUserProfile(allUsers, profile)
+            : upsertUserProfile(prev.users, profile),
       }));
       setAuthModalOpen(false);
       notify({
         type: 'success',
+        title: `Selamat datang kembali, ${profile.name}`,
+        description: `Masuk sebagai ${profile.role.toUpperCase()}${profile.puskesmas ? ` (${profile.puskesmas})` : ''}.`,
+      });
+      return { ok: true, role: profile.role };
+    },
+    [notify]
+  );
+
+  const registerUser = useCallback(
+    async (input: {
+      name: string;
+      email: string;
+      password: string;
+      puskesmas: string;
+      regency: string;
+      province: string;
+    }): Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }> => {
+      const result = await signUpWithSupabase(input);
+      if (!result.ok) {
+        return { ok: false, error: result.error || 'Pendaftaran gagal.' };
+      }
+      if (result.needsEmailConfirmation) {
+        notify({
+          type: 'info',
+          title: 'Konfirmasi email diperlukan',
+          description: 'Silakan periksa kotak masuk email Anda untuk mengaktifkan akun Supabase.',
+        });
+        return { ok: true, needsEmailConfirmation: true };
+      }
+      if (result.profile) {
+        const profile = result.profile;
+        setState((prev) => ({
+          ...prev,
+          users: upsertUserProfile(prev.users, profile),
+          currentUserId: profile.id,
+          notifications: [
+            {
+              id: makeId('notif'),
+              title: 'Selamat Bergabung di Sahabat TPG',
+              message: `Akun Anda atas nama ${profile.name} kini aktif sebagai Anggota Komunitas.`,
+              createdAt: 'Baru saja',
+              read: false,
+              targetHref: '/komunitas',
+              type: 'system',
+            },
+            ...prev.notifications,
+          ],
+        }));
+      }
+      setAuthModalOpen(false);
+      notify({
+        type: 'success',
         title: 'Pendaftaran berhasil',
-        description: 'Anda sekarang dapat membuat diskusi, berkomentar, dan mendaftar webinar.',
+        description: 'Akun Supabase Anda aktif dan dapat digunakan untuk berdiskusi.',
       });
       return { ok: true };
     },
-    [state.users, notify]
+    [notify]
   );
 
   const logout = useCallback(() => {
+    void signOutFromSupabase();
     setState((prev) => ({ ...prev, currentUserId: null }));
     notify({ type: 'info', title: 'Anda telah keluar dari akun.' });
   }, [notify]);
@@ -452,13 +604,17 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const updateCurrentUserProfile = useCallback(
     (updates: Partial<Pick<UserProfile, 'name' | 'puskesmas' | 'regency' | 'province' | 'bio'>>) => {
       if (!state.currentUserId) return;
+      const userId = state.currentUserId;
       setState((prev) => ({
         ...prev,
-        users: prev.users.map((u) => (u.id === prev.currentUserId ? { ...u, ...updates } : u)),
+        users: prev.users.map((u) => (u.id === userId ? { ...u, ...updates } : u)),
       }));
+      if (supabaseStatus.configured) {
+        void updateUserInSupabase(userId, updates).catch(() => undefined);
+      }
       notify({ type: 'success', title: 'Profil berhasil diperbarui.' });
     },
-    [state.currentUserId, notify]
+    [state.currentUserId, supabaseStatus.configured, notify]
   );
 
   const refreshFromSupabase = useCallback(async () => {
@@ -1383,12 +1539,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [notify, supabaseStatus.configured]
   );
 
-  const resetDemoData = useCallback(() => {
-    window.localStorage.removeItem(STORAGE_KEY);
-    setState(INITIAL_PORTAL_STATE);
-    notify({ type: 'info', title: 'Data demonstrasi dikembalikan ke kondisi awal.' });
-  }, [notify]);
-
   const value: AppStoreContextValue = {
     state,
     hydrated,
@@ -1416,7 +1566,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     requestConfirm,
     closeConfirm,
     loginWithEmail,
-    loginAsDemoRole,
     registerUser,
     logout,
     updateCurrentUserProfile,
@@ -1462,7 +1611,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     markNotificationRead,
     markAllNotificationsRead,
     updateWebsiteSettings,
-    resetDemoData,
   };
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;

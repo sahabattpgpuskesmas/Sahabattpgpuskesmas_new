@@ -16,9 +16,7 @@ import {
   Lock,
   MessageSquare,
   Settings,
-  Shield,
   ShoppingCart,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
@@ -58,7 +56,7 @@ function AdminDashboardContent() {
     isAdmin,
     isEditorOrAdmin,
     supabaseStatus,
-    loginAsDemoRole,
+    openAuthModal,
   } = useAppStore();
 
   const searchParams = useSearchParams();
@@ -120,27 +118,19 @@ function AdminDashboardContent() {
             <strong>Administrator</strong> atau <strong>Editor / Kontributor</strong>.
           </p>
 
-          <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-left text-xs text-teal-900">
-            <p className="font-bold">Uji Coba Dashboard (Mode Demonstrasi Lokal):</p>
-            <p className="mt-1 text-teal-800">
-              Pilih peran di bawah untuk masuk dan mengelola dokumen, artikel, media edukasi, produk, komunitas, donasi/QRIS, dan pengguna.
+          <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50/60 p-5 text-center text-xs text-teal-900">
+            <p className="font-bold">Masuk Menggunakan Akun Supabase</p>
+            <p className="mt-1 text-teal-800 leading-relaxed">
+              Silakan masuk menggunakan email dan kata sandi akun yang terdaftar di Supabase Authentication.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2.5">
+            <div className="mt-4 flex justify-center">
               <button
                 type="button"
-                onClick={() => loginAsDemoRole('administrator')}
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700"
+                onClick={() => openAuthModal('login')}
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700 transition-colors"
               >
-                <Shield className="h-4 w-4" />
-                Masuk sebagai Administrator (Akses Penuh)
-              </button>
-              <button
-                type="button"
-                onClick={() => loginAsDemoRole('editor')}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50"
-              >
-                <UserCheck className="h-4 w-4" />
-                Masuk sebagai Editor / Kontributor
+                <Lock className="h-4 w-4" />
+                Masuk dengan Akun Supabase
               </button>
             </div>
           </div>
@@ -196,7 +186,7 @@ function AdminDashboardContent() {
           <div className="text-right">
             <p className="text-xs font-bold text-slate-900">{currentUser?.name}</p>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
-              {currentUser?.role} · {supabaseStatus.configured ? 'Supabase Live' : 'Mode Demonstrasi Lokal'}
+              {currentUser?.role} · {supabaseStatus.configured ? 'Supabase Live' : 'Supabase Belum Terhubung'}
             </p>
           </div>
         </div>

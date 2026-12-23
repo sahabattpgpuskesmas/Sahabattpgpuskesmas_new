@@ -38,6 +38,13 @@ const nextConfig: NextConfig = {
     ],
   },
   output: 'standalone',
+  onDemandEntries: {
+    maxInactiveAge: 60 * 60 * 1000,
+    pagesBufferLength: 25,
+  },
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'motion'],
+  },
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     // Do not modify—file watching is disabled to prevent flickering during agent edits.

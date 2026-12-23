@@ -61,10 +61,21 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
   if (!cachedClient) {
+    let canPersistSession = true;
+    if (typeof window !== 'undefined') {
+      try {
+        const testKey = '__sb_storage_test__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+      } catch {
+        canPersistSession = false;
+      }
+    }
     cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        persistSession: true,
-        autoRefreshToken: true,
+        persistSession: canPersistSession,
+        autoRefreshToken: canPersistSession,
+        detectSessionInUrl: canPersistSession,
       },
     });
   }

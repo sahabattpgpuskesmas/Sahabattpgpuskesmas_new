@@ -57,7 +57,7 @@ export function Footer() {
               <span>
                 {supabaseStatus.configured
                   ? 'Supabase Aktif · Aset Google Drive Terintegrasi'
-                  : 'Mode Demonstrasi Lokal · Siap Integrasi Supabase'}
+                  : 'Konfigurasi Supabase Diperlukan'}
               </span>
             </div>
           </div>

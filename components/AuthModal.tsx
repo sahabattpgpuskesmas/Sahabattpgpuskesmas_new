@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, UserCheck, UserPlus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { BrandLogo } from './BrandLogo';
 
@@ -31,10 +31,8 @@ export function AuthModal() {
 function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
   const router = useRouter();
   const {
-    state,
     closeAuthModal,
     loginWithEmail,
-    loginAsDemoRole,
     registerUser,
     supabaseStatus,
   } = useAppStore();
@@ -47,48 +45,62 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
   const [regency, setRegency] = useState('');
   const [province, setProvince] = useState('DKI Jakarta');
   const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfoMessage('');
     if (!email.trim() || !password.trim()) {
       setError('Mohon isi email dan kata sandi Anda.');
       return;
     }
-    const result = loginWithEmail(email);
-    if (!result.ok && result.error) {
-      setError(result.error);
-      return;
-    }
-    const matched = state.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (matched && (matched.role === 'administrator' || matched.role === 'editor')) {
-      router.push('/admin');
-    }
-  };
-
-  const handleDemoLogin = (role: 'administrator' | 'editor' | 'anggota') => {
-    loginAsDemoRole(role);
-    if (role === 'administrator' || role === 'editor') {
-      router.push('/admin');
+    setSubmitting(true);
+    try {
+      const result = await loginWithEmail(email, password);
+      if (!result.ok) {
+        setError(result.error || 'Gagal masuk. Periksa email dan kata sandi Anda.');
+        return;
+      }
+      if (result.role === 'administrator' || result.role === 'editor') {
+        router.push('/admin');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfoMessage('');
     if (!name.trim() || !email.trim() || !puskesmas.trim() || !regency.trim() || password.length < 6) {
       setError('Lengkapi seluruh kolom dan pastikan kata sandi minimal 6 karakter.');
       return;
     }
-    const result = registerUser({
-      name,
-      email,
-      puskesmas,
-      regency,
-      province,
-    });
-    if (!result.ok && result.error) {
-      setError(result.error);
+    setSubmitting(true);
+    try {
+      const result = await registerUser({
+        name,
+        email,
+        password,
+        puskesmas,
+        regency,
+        province,
+      });
+      if (!result.ok) {
+        setError(result.error || 'Pendaftaran gagal.');
+        return;
+      }
+      if (result.needsEmailConfirmation) {
+        setInfoMessage(
+          'Pendaftaran berhasil! Silakan periksa kotak masuk email Anda untuk konfirmasi akun sebelum masuk.'
+        );
+        setPassword('');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -146,11 +158,19 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
           </div>
 
           {!supabaseStatus.configured && (
-            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 text-xs text-teal-900">
-              <p className="font-semibold">Mode Demonstrasi Lokal Aktif</p>
-              <p className="mt-0.5 text-teal-800 leading-relaxed">
-                Kredensial Supabase belum dikonfigurasi pada environment. Semua pendaftaran, login, dan perubahan data tetap tersimpan secara lokal di browser untuk pengujian penuh.
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+              <p className="font-semibold">Koneksi Supabase Belum Terkonfigurasi</p>
+              <p className="mt-0.5 text-amber-800 leading-relaxed">
+                Pastikan variabel <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> dan{' '}
+                <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> telah dipasang pada{' '}
+                <code className="font-mono">.env.local</code> atau pengaturan environment server, lalu muat ulang server.
               </p>
+            </div>
+          )}
+
+          {infoMessage && (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+              {infoMessage}
             </div>
           )}
 
@@ -186,52 +206,17 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
               </div>
               <button
                 type="submit"
-                className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition-colors"
+                disabled={submitting || !supabaseStatus.configured}
+                className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
               >
-                Masuk Sekarang
+                {submitting ? 'Memverifikasi...' : 'Masuk dengan Akun Supabase'}
               </button>
-
-              {/* Quick Demo Role Switcher */}
-              <div className="pt-3 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-500">
-                  Akses Cepat Akun Demonstrasi (Uji Hak Akses Role):
-                </p>
-                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleDemoLogin('administrator')}
-                    className="flex flex-col items-start rounded-xl border border-teal-200 bg-teal-50/60 p-2.5 text-left hover:bg-teal-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
-                      <Shield className="h-3.5 w-3.5 text-teal-700" />
-                      Administrator
-                    </span>
-                    <span className="mt-0.5 text-[11px] text-teal-700">Akses penuh CMS</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDemoLogin('editor')}
-                    className="flex flex-col items-start rounded-xl border border-violet-200 bg-violet-50/60 p-2.5 text-left hover:bg-violet-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
-                      <UserCheck className="h-3.5 w-3.5 text-violet-700" />
-                      Editor
-                    </span>
-                    <span className="mt-0.5 text-[11px] text-violet-700">Kelola konten gizi</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDemoLogin('anggota')}
-                    className="flex flex-col items-start rounded-xl border border-amber-200 bg-amber-50/60 p-2.5 text-left hover:bg-amber-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                      <UserPlus className="h-3.5 w-3.5 text-amber-700" />
-                      Anggota TPG
-                    </span>
-                    <span className="mt-0.5 text-[11px] text-amber-800">Forum & webinar</span>
-                  </button>
-                </div>
-              </div>
+              <p className="text-center text-[11px] leading-relaxed text-slate-500">
+                Autentikasi terhubung langsung ke Supabase Authentication. Untuk akses Administrator, pastikan kolom{' '}
+                <code className="font-mono text-slate-700">role</code> pada tabel{' '}
+                <code className="font-mono text-slate-700">public.users</code> bernilai{' '}
+                <code className="font-mono text-slate-700">administrator</code>.
+              </p>
             </form>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3.5">
@@ -310,9 +295,10 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
               </div>
               <button
                 type="submit"
-                className="mt-1 w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition-colors"
+                disabled={submitting || !supabaseStatus.configured}
+                className="mt-1 w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
               >
-                Daftar & Gabung Komunitas TPG
+                {submitting ? 'Mendaftarkan Akun...' : 'Daftar & Gabung Komunitas TPG'}
               </button>
             </form>
           )}

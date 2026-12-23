@@ -838,3 +838,171 @@ export async function recordMediaDownloadInSupabase(mediaId: string): Promise<vo
   if (!client || !isUuid(mediaId)) return;
   await client.rpc('increment_media_download', { media_id: mediaId });
 }
+
+// ---------- SUPABASE AUTH & USER PROFILES ----------
+function mapUserFromDb(row: Record<string, unknown>): UserProfile {
+  return {
+    id: String(row.id),
+    name: String(row.name ?? 'Pengguna'),
+    email: String(row.email ?? ''),
+    role: (row.role as UserProfile['role']) || 'anggota',
+    puskesmas: String(row.puskesmas ?? ''),
+    regency: String(row.regency ?? ''),
+    province: String(row.province ?? ''),
+    bio: row.bio ? String(row.bio) : undefined,
+    active: row.active === undefined ? true : Boolean(row.active),
+    joinedAt: String(row.joined_at ?? ''),
+  };
+}
+
+export async function fetchUserProfileFromSupabase(userId: string): Promise<UserProfile | null> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(userId)) return null;
+  const { data, error } = await client
+    .from('users')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return mapUserFromDb(data);
+}
+
+export async function fetchAllUsersFromSupabase(): Promise<UserProfile[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('users')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error || !data) return [];
+  return data.map(mapUserFromDb);
+}
+
+export async function signInWithSupabase(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; profile?: UserProfile; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      error: 'Koneksi Supabase belum aktif. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY telah terpasang.',
+    };
+  }
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+
+  if (error || !data.user) {
+    const msg = error?.message || 'Gagal masuk.';
+    if (msg.toLowerCase().includes('invalid login credentials')) {
+      return { ok: false, error: 'Email atau kata sandi Supabase salah.' };
+    }
+    if (msg.toLowerCase().includes('email not confirmed')) {
+      return {
+        ok: false,
+        error: 'Email belum dikonfirmasi. Silakan cek kotak masuk email atau aktifkan akun di Supabase Authentication.',
+      };
+    }
+    return { ok: false, error: msg };
+  }
+
+  let profile = await fetchUserProfileFromSupabase(data.user.id);
+  if (!profile) {
+    profile = {
+      id: data.user.id,
+      name: String(
+        (data.user.user_metadata as Record<string, unknown> | undefined)?.name ||
+          data.user.email?.split('@')[0] ||
+          'Pengguna'
+      ),
+      email: data.user.email || email.trim().toLowerCase(),
+      role: 'anggota',
+      puskesmas: String(
+        (data.user.user_metadata as Record<string, unknown> | undefined)?.puskesmas || ''
+      ),
+      regency: String(
+        (data.user.user_metadata as Record<string, unknown> | undefined)?.regency || ''
+      ),
+      province: String(
+        (data.user.user_metadata as Record<string, unknown> | undefined)?.province || ''
+      ),
+      active: true,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+  }
+
+  if (!profile.active) {
+    await client.auth.signOut();
+    return { ok: false, error: 'Akun Anda sedang dinonaktifkan oleh Administrator.' };
+  }
+
+  return { ok: true, profile };
+}
+
+export async function signUpWithSupabase(input: {
+  name: string;
+  email: string;
+  password: string;
+  puskesmas: string;
+  regency: string;
+  province: string;
+}): Promise<{
+  ok: boolean;
+  needsEmailConfirmation?: boolean;
+  profile?: UserProfile;
+  error?: string;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      error: 'Koneksi Supabase belum aktif. Pastikan NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY telah terpasang.',
+    };
+  }
+
+  const normalized = input.email.trim().toLowerCase();
+  const { data, error } = await client.auth.signUp({
+    email: normalized,
+    password: input.password,
+    options: {
+      data: {
+        name: input.name.trim(),
+        puskesmas: input.puskesmas.trim(),
+        regency: input.regency.trim(),
+        province: input.province.trim(),
+      },
+    },
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  if (!data.session || !data.user) {
+    return { ok: true, needsEmailConfirmation: true };
+  }
+
+  const profile = (await fetchUserProfileFromSupabase(data.user.id)) || {
+    id: data.user.id,
+    name: input.name.trim(),
+    email: normalized,
+    role: 'anggota',
+    puskesmas: input.puskesmas.trim(),
+    regency: input.regency.trim(),
+    province: input.province.trim(),
+    active: true,
+    joinedAt: new Date().toISOString().slice(0, 10),
+  };
+
+  return { ok: true, profile };
+}
+
+export async function signOutFromSupabase(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.auth.signOut();
+}
+

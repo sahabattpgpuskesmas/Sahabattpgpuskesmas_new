@@ -17,7 +17,6 @@ import {
   Menu,
   Search,
   ShoppingCart,
-  User,
   Users,
   X,
 } from 'lucide-react';
@@ -177,27 +176,27 @@ export function Navbar() {
       className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md"
     >
       {/* Top Tier: Brand, Tagline, Search, Notifications, Auth/Profile */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-4 min-w-0">
-          <Link href="/" onClick={handleLogoClick} className="focus:outline-none select-none">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3.5 py-2.5 sm:px-6 sm:py-3 lg:px-8">
+        <div className="flex items-center gap-4 min-w-0 flex-1 sm:flex-initial">
+          <Link href="/" onClick={handleLogoClick} className="focus:outline-none select-none min-w-0 block">
             <BrandLogo />
           </Link>
-          <div className="hidden xl:flex items-center gap-4 border-l border-slate-200 pl-4">
+          <div className="hidden xl:flex items-center gap-4 border-l border-slate-200 pl-4 shrink-0">
             <p className="max-w-xs text-xs font-medium leading-snug text-slate-600">
               Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Global Search Trigger */}
           <button
             type="button"
             onClick={() => openGlobalSearch('')}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-xs font-medium text-slate-600 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-800 transition-colors whitespace-nowrap"
+            className="flex h-9 w-9 md:h-10 md:w-auto items-center justify-center md:justify-start gap-2 rounded-xl border border-slate-200 bg-slate-50/80 md:px-3 text-xs font-medium text-slate-600 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-800 transition-colors whitespace-nowrap"
             aria-label="Buka pencarian global"
           >
-            <Search className="h-4 w-4 text-teal-600" aria-hidden="true" />
+            <Search className="h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
             <span className="hidden md:inline">Cari cepat...</span>
           </button>
 
@@ -209,7 +208,7 @@ export function Navbar() {
                 setNotifOpen((prev) => !prev);
                 setProfileOpen(false);
               }}
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700 transition-colors"
+              className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700 transition-colors"
               aria-label="Notifikasi"
             >
               <Bell className="h-4 w-4" />
@@ -307,14 +306,6 @@ export function Navbar() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => openAuthModal('login')}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
-                    >
-                      <User className="h-4 w-4 text-slate-500" />
-                      Ganti Akun / Role Demo
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => {
                         setProfileOpen(false);
                         logout();
@@ -334,7 +325,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

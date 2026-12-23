@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -21,6 +21,19 @@ export default function ArticleDetailPage() {
   const params = useParams<{ slug: string }>();
   const { state, incrementArticleViews, notify } = useAppStore();
   const countedRef = useRef<string | null>(null);
+  const [shareUrl, setShareUrl] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setShareUrl(window.location.href);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [params?.slug]);
 
   const article = state.articles.find((a) => a.slug === params?.slug);
 
@@ -53,14 +66,9 @@ export default function ArticleDetailPage() {
     .filter((a) => a.id !== article.id && a.status === 'published')
     .slice(0, 3);
 
-  const getShareUrl = () => {
-    if (typeof window === 'undefined') return '';
-    return window.location.href;
-  };
-
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(getShareUrl());
+      await navigator.clipboard.writeText(shareUrl || window.location.href);
       notify({ type: 'success', title: 'Tautan artikel berhasil disalin!' });
     } catch {
       notify({ type: 'info', title: 'Salin tautan dari bilah alamat browser Anda.' });
@@ -68,7 +76,7 @@ export default function ArticleDetailPage() {
   };
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
-    `${article.title} - Baca di Sahabat Tenaga Pelaksana Gizi: ${getShareUrl()}`
+    `${article.title} - Baca di Sahabat Tenaga Pelaksana Gizi${shareUrl ? `: ${shareUrl}` : ''}`
   )}`;
 
   return (
