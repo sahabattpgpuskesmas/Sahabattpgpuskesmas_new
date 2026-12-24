@@ -14,10 +14,9 @@ import {
 } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import {
-  DONATION_POSTER_PATH,
   OFFICIAL_BANK_INFO,
-  OFFICIAL_PROFILE,
   buildWhatsAppUrl,
+  resolveQrisPosterUrl,
 } from '@/lib/brand';
 
 export function DonationDownloadModal() {
@@ -42,7 +41,7 @@ export function DonationDownloadModal() {
 
   if (!pendingDownloadDoc) return null;
 
-  const posterSrc = state.settings.qrisImageUrl?.trim() || DONATION_POSTER_PATH;
+  const posterSrc = resolveQrisPosterUrl(state.settings.qrisImageUrl);
   const bankName = state.settings.bankName?.trim() || OFFICIAL_BANK_INFO.bankName;
   const accountNumber =
     state.settings.accountNumber?.trim() || OFFICIAL_BANK_INFO.accountNumber;
@@ -67,7 +66,7 @@ export function DonationDownloadModal() {
   };
 
   const waUrl = buildWhatsAppUrl(
-    `Halo Admin Sahabat Tenaga Pelaksana Gizi Puskesmas, saya ingin mengonfirmasi donasi sukarela setelah mengunduh dokumen "${pendingDownloadDoc.title}".`
+    `Assalamu'alaikum Admin Sahabat Tenaga Pelaksana Gizi Puskesmas, saya ingin menyampaikan kesan & saran setelah mengunduh dokumen "${pendingDownloadDoc.title}".`
   );
 
   return (
@@ -91,14 +90,14 @@ export function DonationDownloadModal() {
           <X className="h-4 w-4" />
         </button>
 
-        {/* Left: Official BRI / QRIS Poster (Lampiran 1) */}
-        <div className="flex items-center justify-center bg-gradient-to-br from-sky-100 via-blue-50 to-amber-50 p-4 sm:p-5 md:col-span-5">
-          <div className="relative aspect-[1055/1491] w-full max-w-[300px] overflow-hidden rounded-2xl bg-white shadow-md ring-1 ring-sky-200/80">
+        {/* Left: Official QRIS Sahabat TPG Puskesmas (Lampiran 2) */}
+        <div className="flex items-center justify-center bg-gradient-to-br from-rose-50 via-white to-slate-50 p-4 sm:p-5 md:col-span-5">
+          <div className="relative aspect-[1136/1600] w-full max-w-[320px] overflow-hidden rounded-2xl bg-white shadow-md ring-1 ring-slate-200/80">
             <Image
               src={posterSrc}
-              alt="Poster Donasi Sukarela QRIS & BANK BRI Ilham Rusting"
+              alt="QRIS Resmi Sahabat TPG Puskesmas — NMID ID1026672686262"
               fill
-              sizes="(max-width: 768px) 300px, 340px"
+              sizes="(max-width: 768px) 320px, 360px"
               className="object-contain"
               referrerPolicy="no-referrer"
               priority
@@ -205,7 +204,7 @@ export function DonationDownloadModal() {
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Konfirmasi via WA ({OFFICIAL_PROFILE.whatsappDisplay})</span>
+                <span>Kesan Anda?</span>
               </a>
               <Link
                 href="/donasi"

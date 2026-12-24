@@ -8,8 +8,10 @@ import {
   Bookmark,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   Heart,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Plus,
   Reply,
@@ -21,6 +23,7 @@ import {
 import { useAppStore } from '@/components/AppStoreProvider';
 import { DiscussionCategory, DiscussionTopic } from '@/lib/types';
 import { formatDateID } from '@/lib/download-helper';
+import { OFFICIAL_PROFILE } from '@/lib/brand';
 
 const DISCUSSION_CATEGORIES: DiscussionCategory[] = [
   'Program PMT',
@@ -234,6 +237,33 @@ function KomunitasContent() {
             </button>
           ))}
         </div>
+      </section>
+
+      {/* Small WhatsApp Community Group Banner */}
+      <section className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <p className="font-display text-sm font-bold text-[#0E3B49]">
+              Gabung Grup WhatsApp Komunitas Sahabat TPG
+            </p>
+            <p className="mt-0.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Kalau ingin bergabung dan berdiskusi bersama rekan TPG Puskesmas, silakan daftar masuk Grup WA melalui tautan berikut.
+            </p>
+          </div>
+        </div>
+        <a
+          href={OFFICIAL_PROFILE.whatsappGroupUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors whitespace-nowrap"
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <span>Gabung Grup WA</span>
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">

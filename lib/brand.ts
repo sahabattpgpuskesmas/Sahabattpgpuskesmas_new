@@ -4,8 +4,18 @@ export const OFFICIAL_LOGO_PATH =
 export const OFFICIAL_LOGO_MARK_PATH = '/images/sahabat-tpg-mark-wide.png';
 export const OFFICIAL_LOGO_MARK_SQUARE_PATH = '/images/sahabat-tpg-mark.png';
 export const OFFICIAL_LOGO_FULL_PATH = '/images/sahabat-tpg-logo-full.png';
-export const DONATION_POSTER_PATH =
+export const LEGACY_DONATION_POSTER_PATH =
   '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png';
+export const DONATION_POSTER_PATH =
+  '/assets/aistudio/WhatsApp_Image_2026-12-24_at_06.04.30_93a1dab1.jpeg';
+
+export function resolveQrisPosterUrl(customUrl?: string | null): string {
+  const trimmed = customUrl?.trim();
+  if (!trimmed || trimmed === LEGACY_DONATION_POSTER_PATH) {
+    return DONATION_POSTER_PATH;
+  }
+  return trimmed;
+}
 
 export const OFFICIAL_BANK_INFO = {
   bankName: 'BANK BRI',
@@ -20,6 +30,7 @@ export const OFFICIAL_PROFILE = {
   phone: '085397812593',
   whatsappDisplay: '62 853-9781-2593',
   whatsappNumber: '6285397812593',
+  whatsappGroupUrl: 'https://chat.whatsapp.com/HfRlwXcASJv0KYZO3YFhOe?s=cl&p=a&iam=2',
   email: 'sahabattpgpuskesmas@gmail.com',
   address: 'Kp. Rawa Bambu, Kel. Kalibaru, Kec. Medan Satria, Kota Bekasi, Prov. Jawa Barat',
   driveFolderId: '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
@@ -113,14 +124,9 @@ export interface PengurusItem {
 
 export const STRUKTUR_PENGURUS: PengurusItem[] = [
   {
-    name: 'Ilham Rusting, S.Gz',
+    name: 'Ilham Rusting, S. Gz. S. H',
     role: 'Founder',
     initials: 'IR',
-  },
-  {
-    name: 'Debby Wulan Sari, S.Gz',
-    role: 'Co Founder',
-    initials: 'DW',
   },
 ];
 

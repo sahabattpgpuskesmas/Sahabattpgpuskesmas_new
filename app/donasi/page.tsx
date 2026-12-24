@@ -13,7 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
-import { DONATION_POSTER_PATH, OFFICIAL_BANK_INFO } from '@/lib/brand';
+import { OFFICIAL_BANK_INFO, resolveQrisPosterUrl } from '@/lib/brand';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
 
 const DONATION_PURPOSES = [
@@ -51,7 +51,7 @@ export default function DonasiPage() {
     [state.donationReports]
   );
 
-  const posterSrc = state.settings.qrisImageUrl?.trim() || DONATION_POSTER_PATH;
+  const posterSrc = resolveQrisPosterUrl(state.settings.qrisImageUrl);
   const bankName = state.settings.bankName?.trim() || OFFICIAL_BANK_INFO.bankName;
   const accountNumber =
     state.settings.accountNumber?.trim() || OFFICIAL_BANK_INFO.accountNumber;

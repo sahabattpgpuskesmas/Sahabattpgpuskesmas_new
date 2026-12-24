@@ -271,7 +271,7 @@ create table if not exists public.website_settings (
   google_drive_folder_id text not null default '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
   google_drive_folder_url text not null default 'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?usp=sharing',
   qris_drive_file_id text default '',
-  qris_image_url text not null default '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png',
+  qris_image_url text not null default '/assets/aistudio/WhatsApp_Image_2026-12-24_at_06.04.30_93a1dab1.jpeg',
   bank_name text not null default 'BANK BRI',
   account_number text not null default '4901 0100 0308 505',
   account_holder text not null default 'ILHAM RUSTING',

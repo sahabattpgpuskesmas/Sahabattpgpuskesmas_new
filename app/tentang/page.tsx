@@ -231,7 +231,11 @@ export default function TentangPage() {
           <h2 className="mt-1 font-display text-xl font-bold text-slate-900">
             Tim Penggerak Sahabat TPG Puskesmas
           </h2>
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            className={`mt-6 grid grid-cols-1 gap-4 ${
+              STRUKTUR_PENGURUS.length === 1 ? 'max-w-xs mx-auto' : 'sm:grid-cols-2'
+            }`}
+          >
             {STRUKTUR_PENGURUS.map((person, idx) => (
               <div
                 key={person.name}

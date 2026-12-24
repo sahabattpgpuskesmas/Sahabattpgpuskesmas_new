@@ -979,7 +979,7 @@ export const INITIAL_PORTAL_STATE: PortalState = {
     tagline: 'Pusat Referensi, Edukasi, dan Kolaborasi Tenaga Gizi Puskesmas Indonesia.',
     googleDriveFolderId: '1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD',
     googleDriveFolderUrl: 'https://drive.google.com/drive/folders/1Ufe0yMjco3U1m2aSSfHVhhHdw9ilptWD?usp=sharing',
-    qrisImageUrl: '/assets/aistudio/Poster_Pembayaran_QRIS_BRI_Ceria_00d3fdaf.png',
+    qrisImageUrl: '/assets/aistudio/WhatsApp_Image_2026-12-24_at_06.04.30_93a1dab1.jpeg',
     bankName: 'BANK BRI',
     accountNumber: '4901 0100 0308 505',
     accountHolder: 'ILHAM RUSTING',

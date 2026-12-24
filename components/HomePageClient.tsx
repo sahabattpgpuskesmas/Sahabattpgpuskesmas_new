@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { HERO_IMAGE } from '@/lib/seed-data';
-import { DONATION_POSTER_PATH } from '@/lib/brand';
+import { resolveQrisPosterUrl } from '@/lib/brand';
 import { YouTubeSection } from './YouTubeSection';
 import {
   DocumentFormatBadge,
@@ -289,8 +289,8 @@ export function HomePageClient() {
               <div className="flex h-36 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-teal-200 bg-white p-1 shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={state.settings.qrisImageUrl?.trim() || DONATION_POSTER_PATH}
-                  alt="Poster Donasi Sukarela QRIS & BANK BRI Ilham Rusting"
+                  src={resolveQrisPosterUrl(state.settings.qrisImageUrl)}
+                  alt="QRIS Resmi Sahabat TPG Puskesmas — NMID ID1026672686262"
                   className="h-full w-full object-contain"
                 />
               </div>
