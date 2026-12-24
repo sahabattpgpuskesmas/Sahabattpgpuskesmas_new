@@ -230,14 +230,8 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
                 disabled={submitting || !supabaseStatus.configured}
                 className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
               >
-                {submitting ? 'Memverifikasi...' : 'Masuk ke Dashboard Super Admin'}
+                {submitting ? 'Memverifikasi...' : 'Masuk'}
               </button>
-              <p className="text-center text-[11px] leading-relaxed text-slate-500">
-                Terhubung langsung ke Supabase Authentication. Akun pertama otomatis ditetapkan sebagai{' '}
-                <strong className="text-slate-700">Super Admin</strong> (
-                <code className="font-mono text-slate-700">role = administrator</code> pada{' '}
-                <code className="font-mono text-slate-700">public.users</code>) jika skema terbaru telah dijalankan.
-              </p>
             </form>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3.5">

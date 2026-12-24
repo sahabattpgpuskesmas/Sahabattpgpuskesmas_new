@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FileText,
   Film,
+  Folder,
   HeartPulse,
   Layers,
   Presentation,
@@ -116,6 +117,12 @@ export function DocumentFormatBadge({ format, size = 'md' }: { format: FileForma
       text: 'text-amber-700',
       icon: <Presentation className="h-4 w-4 text-amber-600" aria-hidden="true" />,
     },
+    FOLDER: {
+      bg: 'bg-teal-50',
+      border: 'border-teal-200',
+      text: 'text-teal-700',
+      icon: <Folder className="h-4 w-4 text-teal-600" aria-hidden="true" />,
+    },
   };
 
   const s = styles[format];
@@ -125,13 +132,23 @@ export function DocumentFormatBadge({ format, size = 'md' }: { format: FileForma
       : size === 'lg'
         ? 'h-14 w-14 text-xs'
         : 'h-12 w-12 text-[11px]';
+  const labelSize =
+    format === 'FOLDER'
+      ? size === 'sm'
+        ? 'text-[8px]'
+        : size === 'lg'
+          ? 'text-[10px]'
+          : 'text-[9px]'
+      : '';
 
   return (
     <div
       className={`flex shrink-0 flex-col items-center justify-center rounded-xl border ${s.bg} ${s.border} ${dims}`}
     >
       {s.icon}
-      <span className={`mt-0.5 font-mono font-bold tracking-tight ${s.text}`}>{format}</span>
+      <span className={`mt-0.5 font-mono font-bold tracking-tight ${s.text} ${labelSize}`}>
+        {format}
+      </span>
     </div>
   );
 }

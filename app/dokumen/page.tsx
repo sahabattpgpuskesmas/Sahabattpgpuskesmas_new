@@ -11,6 +11,7 @@ import {
   Eye,
   FileText,
   Filter,
+  Folder,
   FolderOpen,
   RotateCcw,
   Search,
@@ -22,7 +23,7 @@ import { DocumentType, FileFormat, NutritionDocument, ProgramCategory } from '@/
 import { formatDateID } from '@/lib/download-helper';
 import { buildDrivePreviewUrl, buildDriveViewUrl } from '@/lib/google-drive';
 
-const FILE_FORMATS: FileFormat[] = ['PDF', 'DOC', 'XLS', 'PPT'];
+const FILE_FORMATS: FileFormat[] = ['PDF', 'DOC', 'XLS', 'PPT', 'FOLDER'];
 const ITEMS_PER_PAGE = 5;
 
 function DokumenPageContent() {
@@ -176,13 +177,14 @@ function DokumenPageContent() {
                   setSelectedFormat(fmt);
                   setPage(1);
                 }}
-                className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   selectedFormat === fmt
                     ? 'bg-teal-600 text-white shadow-xs'
                     : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-teal-50'
                 }`}
               >
-                {fmt === 'ALL' ? 'Semua File' : fmt}
+                {fmt === 'FOLDER' && <Folder className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{fmt === 'ALL' ? 'Semua File' : fmt}</span>
               </button>
             ))}
           </div>

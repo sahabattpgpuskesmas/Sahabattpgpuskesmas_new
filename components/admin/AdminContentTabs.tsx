@@ -187,7 +187,11 @@ export function AdminDocumentsTab() {
         documentType,
         fileFormat,
         fileSize,
-        fileName: fileName || `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`,
+        fileName:
+          fileName ||
+          (fileFormat === 'FOLDER'
+            ? title.trim()
+            : `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`),
         fileDataUrl: fileDataUrl || undefined,
         driveFileId: driveLinks?.fileId || undefined,
         driveViewUrl: driveLinks?.viewUrl || undefined,
@@ -204,7 +208,11 @@ export function AdminDocumentsTab() {
         fileSize,
         authorName: currentUser?.name || 'Administrator',
         published,
-        fileName: fileName || `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`,
+        fileName:
+          fileName ||
+          (fileFormat === 'FOLDER'
+            ? title.trim()
+            : `${title.trim().replace(/\s+/g, '-')}.${fileFormat.toLowerCase()}`),
         fileDataUrl: fileDataUrl || undefined,
         driveFileId: driveLinks?.fileId || undefined,
         driveViewUrl: driveLinks?.viewUrl || undefined,
@@ -296,9 +304,9 @@ export function AdminDocumentsTab() {
                 onChange={(e) => setFileFormat(e.target.value as FileFormat)}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
               >
-                {(['PDF', 'DOC', 'XLS', 'PPT'] as FileFormat[]).map((f) => (
+                {(['PDF', 'DOC', 'XLS', 'PPT', 'FOLDER'] as FileFormat[]).map((f) => (
                   <option key={f} value={f}>
-                    {f}
+                    {f === 'FOLDER' ? 'FOLDER (Google Drive)' : f}
                   </option>
                 ))}
               </select>
@@ -341,7 +349,7 @@ export function AdminDocumentsTab() {
               className="w-full rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
             <p className="text-[11px] text-teal-900">
-              Seluruh file PDF, DOC, XLS, dan PPT disimpan di Google Drive, sedangkan metadata & hitungan unduhan disimpan di database Supabase.
+              Seluruh file PDF, DOC, XLS, PPT, dan FOLDER Google Drive disimpan di Google Drive, sedangkan metadata & hitungan unduhan disimpan di database Supabase.
             </p>
           </div>
 

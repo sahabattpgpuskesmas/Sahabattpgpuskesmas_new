@@ -25,7 +25,7 @@ export type ProgramCategory = string;
 
 export type DocumentType = string;
 
-export type FileFormat = 'PDF' | 'DOC' | 'XLS' | 'PPT';
+export type FileFormat = 'PDF' | 'DOC' | 'XLS' | 'PPT' | 'FOLDER';
 
 export interface NutritionDocument {
   id: string;

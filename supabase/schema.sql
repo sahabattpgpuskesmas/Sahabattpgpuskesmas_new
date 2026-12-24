@@ -15,7 +15,9 @@ begin
     create type public.user_role as enum ('administrator', 'editor', 'anggota');
   end if;
   if not exists (select 1 from pg_type where typname = 'doc_format') then
-    create type public.doc_format as enum ('PDF', 'DOC', 'XLS', 'PPT');
+    create type public.doc_format as enum ('PDF', 'DOC', 'XLS', 'PPT', 'FOLDER');
+  else
+    alter type public.doc_format add value if not exists 'FOLDER';
   end if;
   if not exists (select 1 from pg_type where typname = 'article_status') then
     create type public.article_status as enum ('published', 'draft');
