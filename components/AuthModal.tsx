@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import { BrandLogo } from './BrandLogo';
@@ -30,6 +30,7 @@ export function AuthModal() {
 
 function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     closeAuthModal,
     loginWithEmail,
@@ -64,6 +65,8 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
         return;
       }
       if (result.role === 'administrator' || result.role === 'editor') {
+        router.push('/admin');
+      } else if (result.role === 'anggota' && !pathname.startsWith('/komunitas')) {
         router.push('/admin');
       }
     } finally {
@@ -227,13 +230,13 @@ function AuthModalInner({ initialTab }: { initialTab: 'login' | 'register' }) {
                 disabled={submitting || !supabaseStatus.configured}
                 className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
               >
-                {submitting ? 'Memverifikasi...' : 'Masuk dengan Akun Supabase'}
+                {submitting ? 'Memverifikasi...' : 'Masuk ke Dashboard Super Admin'}
               </button>
               <p className="text-center text-[11px] leading-relaxed text-slate-500">
-                Autentikasi terhubung langsung ke Supabase Authentication. Untuk akses Administrator, pastikan kolom{' '}
-                <code className="font-mono text-slate-700">role</code> pada tabel{' '}
-                <code className="font-mono text-slate-700">public.users</code> bernilai{' '}
-                <code className="font-mono text-slate-700">administrator</code>.
+                Terhubung langsung ke Supabase Authentication. Akun pertama otomatis ditetapkan sebagai{' '}
+                <strong className="text-slate-700">Super Admin</strong> (
+                <code className="font-mono text-slate-700">role = administrator</code> pada{' '}
+                <code className="font-mono text-slate-700">public.users</code>) jika skema terbaru telah dijalankan.
               </p>
             </form>
           ) : (

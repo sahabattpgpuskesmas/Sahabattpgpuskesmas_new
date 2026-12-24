@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import {
   BarChart3,
   BookOpen,
+  Copy,
   Database,
   Download,
   Eye,
@@ -14,8 +15,11 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
+  LogOut,
   MessageSquare,
+  RefreshCw,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Users,
 } from 'lucide-react';
@@ -57,7 +61,11 @@ function AdminDashboardContent() {
     isEditorOrAdmin,
     supabaseStatus,
     openAuthModal,
+    logout,
+    refreshCurrentUserProfile,
+    notify,
   } = useAppStore();
+  const [checkingRole, setCheckingRole] = useState(false);
 
   const searchParams = useSearchParams();
   const initialTabParam = searchParams.get('tab') as AdminTab | null;
@@ -104,36 +112,141 @@ function AdminDashboardContent() {
 
   // Role protection gate
   if (!isEditorOrAdmin) {
+    const emailForSql = (currentUser?.email || 'EMAIL_ADMIN_ANDA').replace(/'/g, "''");
+    const promoteAdminSql = `insert into public.users (id, name, email, role, active)
+select id, coalesce(raw_user_meta_data->>'name', split_part(email, '@', 1)), email, 'administrator', true
+from auth.users
+where lower(email) = lower('${emailForSql}')
+on conflict (id) do update set role = 'administrator', active = true;`;
+
+    const handleCopySql = async () => {
+      try {
+        await navigator.clipboard.writeText(promoteAdminSql);
+        notify({
+          type: 'success',
+          title: 'Perintah SQL berhasil disalin!',
+          description: 'Tempel dan jalankan di Supabase Dashboard → SQL Editor.',
+        });
+      } catch {
+        notify({
+          type: 'info',
+          title: 'Salin perintah SQL secara manual dari kotak di bawah.',
+        });
+      }
+    };
+
+    const handleRecheckRole = async () => {
+      setCheckingRole(true);
+      try {
+        const updatedRole = await refreshCurrentUserProfile();
+        if (updatedRole === 'administrator' || updatedRole === 'editor') {
+          notify({
+            type: 'success',
+            title: updatedRole === 'administrator' ? 'Akses Super Admin Aktif!' : 'Akses Editor Aktif!',
+            description: 'Dashboard Pengelolaan sekarang siap digunakan.',
+          });
+        } else {
+          notify({
+            type: 'info',
+            title: 'Akun masih berstatus anggota.',
+            description: 'Jalankan SQL aktivasi Super Admin di Supabase SQL Editor lalu klik tombol cek ulang lagi.',
+          });
+        }
+      } finally {
+        setCheckingRole(false);
+      }
+    };
+
     return (
       <div className="mx-auto max-w-2xl px-4 py-16">
         <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
-            <Lock className="h-7 w-7" aria-hidden="true" />
+            {currentUser ? (
+              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+            ) : (
+              <Lock className="h-7 w-7" aria-hidden="true" />
+            )}
           </div>
           <h1 className="mt-4 font-display text-2xl font-extrabold text-slate-900">
-            Akses Terbatas Dashboard Administrator
+            {currentUser
+              ? 'Aktifkan Hak Akses Super Admin'
+              : 'Akses Terbatas Dashboard Super Admin'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Halaman pengelolaan konten dan statistik ini hanya dapat diakses oleh akun dengan peran{' '}
-            <strong>Administrator</strong> atau <strong>Editor / Kontributor</strong>.
+            {currentUser ? (
+              <>
+                Anda saat ini masuk sebagai <strong>{currentUser.email}</strong> dengan peran{' '}
+                <strong className="uppercase">{currentUser.role}</strong>. Secara bawaan, akun baru dari Supabase
+                Authentication diberi peran <em>anggota</em> sampai ditetapkan sebagai{' '}
+                <strong>Super Admin (administrator)</strong>.
+              </>
+            ) : (
+              <>
+                Halaman pengelolaan konten dan statistik ini hanya dapat diakses oleh akun dengan peran{' '}
+                <strong>Super Admin (Administrator)</strong> atau <strong>Editor</strong>.
+              </>
+            )}
           </p>
 
-          <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50/60 p-5 text-center text-xs text-teal-900">
-            <p className="font-bold">Masuk Menggunakan Akun Supabase</p>
-            <p className="mt-1 text-teal-800 leading-relaxed">
-              Silakan masuk menggunakan email dan kata sandi akun yang terdaftar di Supabase Authentication.
-            </p>
-            <div className="mt-4 flex justify-center">
-              <button
-                type="button"
-                onClick={() => openAuthModal('login')}
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700 transition-colors"
-              >
-                <Lock className="h-4 w-4" />
-                Masuk dengan Akun Supabase
-              </button>
+          {currentUser ? (
+            <div className="mt-6 space-y-4 text-left">
+              <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700">
+                  <span className="font-mono text-xs font-semibold text-teal-300">
+                    SQL Aktivasi Super Admin (Jalankan di Supabase SQL Editor)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopySql}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition-colors"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Salin SQL</span>
+                  </button>
+                </div>
+                <pre className="mt-3 overflow-x-auto font-mono text-[11px] leading-relaxed text-slate-200">
+                  {promoteAdminSql}
+                </pre>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleRecheckRole}
+                  disabled={checkingRole}
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
+                >
+                  <RefreshCw className={`h-4 w-4 ${checkingRole ? 'animate-spin' : ''}`} />
+                  <span>{checkingRole ? 'Memeriksa...' : 'Cek Ulang Status Super Admin'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Keluar & Ganti Akun</span>
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50/60 p-5 text-center text-xs text-teal-900">
+              <p className="font-bold">Masuk Menggunakan Akun Supabase</p>
+              <p className="mt-1 text-teal-800 leading-relaxed">
+                Silakan masuk menggunakan email dan kata sandi Super Admin yang terdaftar di Supabase Authentication.
+              </p>
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-700 transition-colors"
+                >
+                  <Lock className="h-4 w-4" />
+                  Masuk dengan Akun Supabase
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="mt-6">
             <Link href="/" className="text-xs font-semibold text-teal-700 hover:underline">
@@ -186,7 +299,7 @@ function AdminDashboardContent() {
           <div className="text-right">
             <p className="text-xs font-bold text-slate-900">{currentUser?.name}</p>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
-              {currentUser?.role} · {supabaseStatus.configured ? 'Supabase Live' : 'Supabase Belum Terhubung'}
+              {currentUser?.role === 'administrator' ? 'SUPER ADMIN' : currentUser?.role} · {supabaseStatus.configured ? 'Supabase Live' : 'Supabase Belum Terhubung'}
             </p>
           </div>
         </div>

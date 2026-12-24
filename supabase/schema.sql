@@ -323,16 +323,35 @@ returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  v_role public.user_role := 'anggota';
+  v_app_role text := lower(coalesce(new.raw_app_meta_data->>'role', ''));
+  v_has_admin boolean := false;
 begin
-  insert into public.users (id, name, email, role, puskesmas, regency, province)
+  perform pg_advisory_xact_lock(721940123);
+
+  select exists (
+    select 1 from public.users where role = 'administrator' and active = true
+  ) into v_has_admin;
+
+  if v_app_role = 'administrator' or not v_has_admin then
+    v_role := 'administrator';
+  elsif v_app_role = 'editor' then
+    v_role := 'editor';
+  else
+    v_role := 'anggota';
+  end if;
+
+  insert into public.users (id, name, email, role, puskesmas, regency, province, active)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
     new.email,
-    'anggota',
+    v_role,
     coalesce(new.raw_user_meta_data->>'puskesmas', ''),
     coalesce(new.raw_user_meta_data->>'regency', ''),
-    coalesce(new.raw_user_meta_data->>'province', '')
+    coalesce(new.raw_user_meta_data->>'province', ''),
+    true
   )
   on conflict (id) do nothing;
   return new;
@@ -343,6 +362,57 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_auth_user();
+
+-- 4b. SECURE FIRST-ADMIN BOOTSTRAP RPC
+-- Hanya mempromosikan akun yang sedang login jika belum ada satu pun Administrator aktif.
+-- Setelah 1 Super Admin ada, fungsi ini tidak pernah menaikkan role pengguna lain.
+create or replace function public.bootstrap_first_admin()
+returns text
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_email text;
+  v_name text;
+  v_existing_role public.user_role;
+  v_has_admin boolean := false;
+begin
+  if v_uid is null then
+    return 'pengunjung';
+  end if;
+
+  perform pg_advisory_xact_lock(721940123);
+
+  select role into v_existing_role from public.users where id = v_uid;
+  if v_existing_role = 'administrator' then
+    return 'administrator';
+  end if;
+
+  select exists (
+    select 1 from public.users where role = 'administrator' and active = true
+  ) into v_has_admin;
+
+  if not v_has_admin then
+    select email, coalesce(raw_user_meta_data->>'name', split_part(email, '@', 1))
+      into v_email, v_name
+    from auth.users
+    where id = v_uid;
+
+    insert into public.users (id, name, email, role, active)
+    values (v_uid, coalesce(v_name, 'Super Admin'), coalesce(v_email, ''), 'administrator', true)
+    on conflict (id) do update
+      set role = 'administrator', active = true;
+
+    return 'administrator';
+  end if;
+
+  return coalesce(v_existing_role::text, 'anggota');
+end;
+$$;
+
+revoke all on function public.bootstrap_first_admin() from public, anon;
+grant execute on function public.bootstrap_first_admin() to authenticated;
 
 -- 5. ATOMIC COUNTER RPC HELPERS (aman untuk pengunjung publik)
 create or replace function public.increment_document_download(doc_id uuid)

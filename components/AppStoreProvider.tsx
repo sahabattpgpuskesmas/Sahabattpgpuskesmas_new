@@ -26,6 +26,7 @@ import {
   SupabaseRuntimeStatus,
 } from '@/lib/supabase';
 import {
+  bootstrapFirstAdminInSupabase,
   deleteArticleInSupabase,
   deleteCommentInSupabase,
   deleteDiscussionInSupabase,
@@ -124,6 +125,7 @@ interface AppStoreContextValue {
     province: string;
   }) => Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }>;
   logout: () => void;
+  refreshCurrentUserProfile: () => Promise<UserProfile['role'] | null>;
   updateCurrentUserProfile: (updates: Partial<Pick<UserProfile, 'name' | 'puskesmas' | 'regency' | 'province' | 'bio'>>) => void;
 
   // Master Data CRUD (Admin)
@@ -392,7 +394,13 @@ export function AppStoreProvider({
           return;
         }
 
-        const fetched = await fetchUserProfileFromSupabase(userId).catch(() => null);
+        let fetched = await fetchUserProfileFromSupabase(userId).catch(() => null);
+        if (!fetched || fetched.role !== 'administrator') {
+          const promotedRole = await bootstrapFirstAdminInSupabase();
+          if (promotedRole === 'administrator') {
+            fetched = await fetchUserProfileFromSupabase(userId).catch(() => null);
+          }
+        }
         const profile: UserProfile = fetched || {
           id: userId,
           name: String(metadata?.name || fallbackEmail?.split('@')[0] || 'Pengguna'),
@@ -560,15 +568,58 @@ export function AppStoreProvider({
             : upsertUserProfile(prev.users, profile),
       }));
       setAuthModalOpen(false);
+      const roleLabel =
+        profile.role === 'administrator'
+          ? 'SUPER ADMIN'
+          : profile.role === 'editor'
+            ? 'EDITOR'
+            : 'ANGGOTA KOMUNITAS';
       notify({
         type: 'success',
         title: `Selamat datang kembali, ${profile.name}`,
-        description: `Masuk sebagai ${profile.role.toUpperCase()}${profile.puskesmas ? ` (${profile.puskesmas})` : ''}.`,
+        description: `Masuk sebagai ${roleLabel}${profile.puskesmas ? ` (${profile.puskesmas})` : ''}.`,
       });
       return { ok: true, role: profile.role };
     },
     [notify]
   );
+
+  const refreshCurrentUserProfile = useCallback(async (): Promise<UserProfile['role'] | null> => {
+    const client = getSupabaseClient();
+    if (!client) return null;
+    try {
+      const { data } = await client.auth.getUser();
+      const authUser = data.user;
+      if (!authUser) return null;
+
+      let fetched = await fetchUserProfileFromSupabase(authUser.id);
+      if (!fetched || fetched.role !== 'administrator') {
+        const promotedRole = await bootstrapFirstAdminInSupabase();
+        if (promotedRole === 'administrator') {
+          fetched = await fetchUserProfileFromSupabase(authUser.id);
+        }
+      }
+      if (!fetched) {
+        return null;
+      }
+
+      let allUsers: UserProfile[] | null = null;
+      if (fetched.role === 'administrator') {
+        allUsers = await fetchAllUsersFromSupabase();
+      }
+      setState((prev) => ({
+        ...prev,
+        currentUserId: fetched.id,
+        users:
+          allUsers && allUsers.length > 0
+            ? upsertUserProfile(allUsers, fetched)
+            : upsertUserProfile(prev.users, fetched),
+      }));
+      return fetched.role;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const registerUser = useCallback(
     async (input: {
@@ -1595,6 +1646,7 @@ export function AppStoreProvider({
     loginWithEmail,
     registerUser,
     logout,
+    refreshCurrentUserProfile,
     updateCurrentUserProfile,
     addProgramCategory,
     updateProgramCategory,

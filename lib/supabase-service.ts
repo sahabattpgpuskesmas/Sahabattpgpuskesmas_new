@@ -878,6 +878,25 @@ export async function fetchAllUsersFromSupabase(): Promise<UserProfile[]> {
   return data.map(mapUserFromDb);
 }
 
+/**
+ * Safely calls the locked server RPC bootstrap_first_admin().
+ * Only promotes the signed-in user to 'administrator' when zero active admins exist in public.users.
+ */
+export async function bootstrapFirstAdminInSupabase(): Promise<UserProfile['role'] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client.rpc('bootstrap_first_admin');
+    if (error || typeof data !== 'string') return null;
+    if (data === 'administrator' || data === 'editor' || data === 'anggota') {
+      return data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function signInWithSupabase(
   email: string,
   password: string
@@ -910,6 +929,12 @@ export async function signInWithSupabase(
   }
 
   let profile = await fetchUserProfileFromSupabase(data.user.id);
+  if (!profile || profile.role !== 'administrator') {
+    const promotedRole = await bootstrapFirstAdminInSupabase();
+    if (promotedRole === 'administrator') {
+      profile = await fetchUserProfileFromSupabase(data.user.id);
+    }
+  }
   if (!profile) {
     profile = {
       id: data.user.id,

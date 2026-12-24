@@ -121,7 +121,7 @@ export function Navbar() {
 
     if (logoClickCountRef.current >= 3) {
       logoClickCountRef.current = 0;
-      if (isEditorOrAdmin) {
+      if (isEditorOrAdmin || currentUser) {
         router.push('/admin');
       } else {
         openAuthModal('login');
@@ -284,7 +284,7 @@ export function Navbar() {
                     <p className="truncate text-sm font-bold text-slate-900">{currentUser.name}</p>
                     <p className="truncate text-xs text-slate-500">{currentUser.puskesmas}</p>
                     <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
-                      Role: {currentUser.role}
+                      Role: {currentUser.role === 'administrator' ? 'Super Admin' : currentUser.role}
                     </p>
                   </div>
                   <div className="p-2 space-y-1">
@@ -294,7 +294,7 @@ export function Navbar() {
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-teal-800 bg-teal-50/60 hover:bg-teal-100/70 transition-colors"
                       >
                         <LayoutDashboard className="h-4 w-4" />
-                        Dashboard Administrator
+                        {currentUser.role === 'administrator' ? 'Dashboard Super Admin' : 'Dashboard Editor'}
                       </Link>
                     )}
                     <Link
