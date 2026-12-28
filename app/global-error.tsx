@@ -3,16 +3,28 @@
 import React from 'react';
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const isChunkError =
+    error?.name === 'ChunkLoadError' ||
+    /ChunkLoadError|Loading chunk .+ failed|Failed to fetch dynamically imported module/i.test(
+      error?.message || ''
+    );
+
   const handleReset = () => {
     try {
       window.localStorage.removeItem('sahabat_tpg_portal_state_v1');
+      window.sessionStorage.removeItem('sahabat_tpg_chunk_reload_at');
     } catch {
       // Ignore storage errors
+    }
+    if (isChunkError) {
+      window.location.reload();
+      return;
     }
     reset();
   };

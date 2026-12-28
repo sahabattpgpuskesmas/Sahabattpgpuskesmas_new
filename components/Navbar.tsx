@@ -18,6 +18,7 @@ import {
   Search,
   ShoppingCart,
   Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -63,6 +64,20 @@ const NAV_ITEMS: NavMenuItem[] = [
       { label: 'Poster & Infografis', href: '/media-edukasi?cat=Poster' },
       { label: 'Leaflet Siap Cetak', href: '/media-edukasi?cat=Leaflet' },
       { label: 'Presentasi & Video', href: '/media-edukasi?cat=Video+Edukasi' },
+    ],
+  },
+  {
+    label: 'Toolkit',
+    href: '/toolkit',
+    icon: <Wrench className="h-4 w-4" aria-hidden="true" />,
+    subItems: [
+      { label: 'Semua Toolkit Program Gizi', href: '/toolkit' },
+      { label: 'Kalkulator Gizi', href: '/toolkit?tab=kalkulator' },
+      { label: 'Template & Format', href: '/toolkit?tab=template' },
+      { label: 'Perencanaan Program', href: '/toolkit?tab=perencanaan' },
+      { label: 'Monitoring & Evaluasi', href: '/toolkit?tab=monev' },
+      { label: 'Generator Dokumen', href: '/toolkit?tab=generator' },
+      { label: 'Bank Tools Lainnya', href: '/toolkit?tab=bank' },
     ],
   },
   {
@@ -355,7 +370,7 @@ export function Navbar() {
                   <div className="flex items-center">
                     <Link
                       href={item.href}
-                      className={`inline-flex items-center gap-1 xl:gap-1.5 rounded-xl px-2 xl:px-3 py-2 text-xs xl:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`inline-flex items-center gap-1 xl:gap-1.5 rounded-xl px-1.5 xl:px-2.5 py-2 text-xs xl:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                         active
                           ? 'bg-teal-600 text-white shadow-xs'
                           : 'text-slate-700 hover:bg-teal-50 hover:text-teal-800'

@@ -81,6 +81,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/toolkit" className="hover:text-teal-700 transition-colors">
+                  Toolkit Program Gizi
+                </Link>
+              </li>
+              <li>
                 <Link href="/produk" className="hover:text-teal-700 transition-colors">
                   Produk & Media Cetak
                 </Link>
