@@ -120,14 +120,108 @@ export interface PengurusItem {
   name: string;
   role: string;
   initials: string;
+  isCoordinator?: boolean;
 }
 
-export const STRUKTUR_PENGURUS: PengurusItem[] = [
-  {
-    name: 'Ilham Rusting, S. Gz. S. H',
+export interface BidangPengurus {
+  id: string;
+  title: string;
+  tone: 'teal' | 'emerald' | 'violet';
+  coordinator: PengurusItem;
+  members: PengurusItem[];
+}
+
+export interface StrukturKepengurusan {
+  founder: PengurusItem;
+  bendahara: PengurusItem[];
+  sekretaris: PengurusItem[];
+  bidang: BidangPengurus[];
+}
+
+export const STRUKTUR_KEPENGURUSAN: StrukturKepengurusan = {
+  founder: {
+    name: 'Ilham Rusting, S.Gz., S.H.',
     role: 'Founder',
     initials: 'IR',
   },
+  bendahara: [
+    {
+      name: 'Tengku Dayu Wahyuni',
+      role: 'Bendahara',
+      initials: 'TD',
+    },
+  ],
+  sekretaris: [
+    {
+      name: 'M Ainur Rifky, S.Gz',
+      role: 'Sekretaris',
+      initials: 'AR',
+    },
+    {
+      name: 'Debby Wulan Sari',
+      role: 'Sekretaris',
+      initials: 'DW',
+    },
+  ],
+  bidang: [
+    {
+      id: 'kemitraan',
+      title: 'Bid. Kemitraan, Diklat dan Ilmiah',
+      tone: 'teal',
+      coordinator: {
+        name: 'Santi',
+        role: 'Koordinator',
+        initials: 'SA',
+        isCoordinator: true,
+      },
+      members: [
+        { name: 'Eka Wulandari, S.Gz', role: 'Anggota', initials: 'EW' },
+        { name: 'M Sadly Umasangaji', role: 'Anggota', initials: 'MS' },
+        { name: 'Irfa Rofiatul Milla, A.Md.Gz', role: 'Anggota', initials: 'IM' },
+        { name: 'Pungki Pramortiyarasi, S.ST', role: 'Anggota', initials: 'PP' },
+        { name: 'Cut Riza', role: 'Anggota', initials: 'CR' },
+      ],
+    },
+    {
+      id: 'inovasi',
+      title: 'Bid. Inovasi dan Pengabdian Masyarakat',
+      tone: 'emerald',
+      coordinator: {
+        name: 'Nugraha Ramadhan',
+        role: 'Koordinator',
+        initials: 'NR',
+        isCoordinator: true,
+      },
+      members: [
+        { name: 'Nandya Akhdianti, S.Gz', role: 'Anggota', initials: 'NA' },
+        { name: 'Novia Wahyu Diana, S.Gz', role: 'Anggota', initials: 'NW' },
+        { name: 'Budi', role: 'Anggota', initials: 'BU' },
+      ],
+    },
+    {
+      id: 'publikasi',
+      title: 'Bid. Publikasi dan Media',
+      tone: 'violet',
+      coordinator: {
+        name: 'Setiadi Kusuma, P, A.Md.Gz',
+        role: 'Koordinator',
+        initials: 'SK',
+        isCoordinator: true,
+      },
+      members: [
+        { name: 'Azril Aman, A.Md.Gz', role: 'Anggota', initials: 'AA' },
+        { name: 'Afrida Syafriani, A.Md.Gz', role: 'Anggota', initials: 'AS' },
+        { name: 'Adib Utama Putra, S.Gz', role: 'Anggota', initials: 'AU' },
+      ],
+    },
+  ],
+};
+
+export const STRUKTUR_PENGURUS: PengurusItem[] = [
+  STRUKTUR_KEPENGURUSAN.founder,
+  ...STRUKTUR_KEPENGURUSAN.bendahara,
+  ...STRUKTUR_KEPENGURUSAN.sekretaris,
+  ...STRUKTUR_KEPENGURUSAN.bidang.flatMap((b) => [b.coordinator, ...b.members]),
 ];
 
 export interface YouTubeVideoItem {
