@@ -26,6 +26,10 @@ import {
   SupabaseRuntimeStatus,
 } from '@/lib/supabase';
 import {
+  adminCreateUserViaApi,
+  adminDeleteUserViaApi,
+  adminResetUserPasswordViaApi,
+  adminUpdateUserViaApi,
   bootstrapFirstAdminInSupabase,
   deleteArticleInSupabase,
   deleteCommentInSupabase,
@@ -192,9 +196,15 @@ interface AppStoreContextValue {
   deleteDonationReport: (reportId: string) => void;
 
   // Users management (Admin)
-  addUserByAdmin: (user: Omit<UserProfile, 'id' | 'joinedAt'>) => void;
-  updateUserByAdmin: (userId: string, updates: Partial<UserProfile>) => void;
-  deleteUserByAdmin: (userId: string) => void;
+  addUserByAdmin: (
+    user: Omit<UserProfile, 'id' | 'joinedAt'> & { password: string }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateUserByAdmin: (userId: string, updates: Partial<UserProfile>) => Promise<{ ok: boolean; error?: string }>;
+  deleteUserByAdmin: (userId: string) => Promise<{ ok: boolean; error?: string }>;
+  resetUserPasswordByAdmin: (
+    userId: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   // Notifications & Settings
   markNotificationRead: (notifId: string) => void;
@@ -1545,45 +1555,128 @@ export function AppStoreProvider({
     [notify, supabaseStatus.configured]
   );
 
-  // Users Admin
+  // Users Admin (Synced with Supabase Auth + public.users via secure server API)
   const addUserByAdmin = useCallback(
-    (user: Omit<UserProfile, 'id' | 'joinedAt'>) => {
-      const created: UserProfile = {
-        ...user,
-        id: makeId('usr'),
-        joinedAt: new Date().toISOString().slice(0, 10),
-      };
+    async (
+      user: Omit<UserProfile, 'id' | 'joinedAt'> & { password: string }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!supabaseStatus.configured) {
+        const msg = 'Koneksi Supabase belum aktif.';
+        notify({ type: 'error', title: msg });
+        return { ok: false, error: msg };
+      }
+
+      const result = await adminCreateUserViaApi({
+        name: user.name,
+        email: user.email,
+        password: user.password,
+        role: user.role,
+        puskesmas: user.puskesmas,
+        regency: user.regency,
+        province: user.province,
+      });
+
+      if (!result.ok || !result.user) {
+        const errorMsg = result.error || 'Gagal menambahkan pengguna ke Supabase.';
+        notify({ type: 'error', title: 'Gagal Tambah Pengguna', description: errorMsg });
+        return { ok: false, error: errorMsg };
+      }
+
+      const created = result.user;
       setState((prev) => ({
         ...prev,
-        users: [created, ...prev.users],
+        users: upsertUserProfile(prev.users, created),
       }));
-      notify({ type: 'success', title: `Pengguna ${created.name} berhasil ditambahkan.` });
+      notify({
+        type: 'success',
+        title: `Pengguna ${created.name} berhasil ditambahkan.`,
+        description: 'Akun & password tersimpan di Supabase Authentication dan public.users.',
+      });
+      return { ok: true };
     },
-    [notify]
+    [notify, supabaseStatus.configured]
   );
 
   const updateUserByAdmin = useCallback(
-    (userId: string, updates: Partial<UserProfile>) => {
+    async (
+      userId: string,
+      updates: Partial<UserProfile>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (supabaseStatus.configured) {
+        const apiRes = await adminUpdateUserViaApi(userId, updates);
+        if (apiRes.ok && apiRes.user) {
+          setState((prev) => ({
+            ...prev,
+            users: prev.users.map((u) => (u.id === userId ? apiRes.user! : u)),
+          }));
+          notify({ type: 'success', title: 'Data pengguna berhasil diperbarui di Supabase.' });
+          return { ok: true };
+        }
+        // Fallback to direct RLS update when service role key is not yet configured
+        try {
+          await updateUserInSupabase(userId, updates);
+          setState((prev) => ({
+            ...prev,
+            users: prev.users.map((u) => (u.id === userId ? { ...u, ...updates } : u)),
+          }));
+          notify({ type: 'success', title: 'Data pengguna berhasil diperbarui.' });
+          return { ok: true };
+        } catch (err) {
+          const msg =
+            apiRes.error ||
+            (err instanceof Error ? err.message : 'Gagal memperbarui data pengguna.');
+          notify({ type: 'error', title: 'Gagal Memperbarui Pengguna', description: msg });
+          return { ok: false, error: msg };
+        }
+      }
       setState((prev) => ({
         ...prev,
         users: prev.users.map((u) => (u.id === userId ? { ...u, ...updates } : u)),
       }));
-      if (supabaseStatus.configured) {
-        void updateUserInSupabase(userId, updates).catch(() => undefined);
-      }
       notify({ type: 'success', title: 'Data pengguna berhasil diperbarui.' });
+      return { ok: true };
     },
     [notify, supabaseStatus.configured]
   );
 
   const deleteUserByAdmin = useCallback(
-    (userId: string) => {
+    async (userId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (supabaseStatus.configured) {
+        const res = await adminDeleteUserViaApi(userId);
+        if (!res.ok) {
+          const msg = res.error || 'Gagal menghapus pengguna dari Supabase.';
+          notify({ type: 'error', title: 'Gagal Hapus Pengguna', description: msg });
+          return { ok: false, error: msg };
+        }
+      }
       setState((prev) => ({
         ...prev,
         users: prev.users.filter((u) => u.id !== userId),
         currentUserId: prev.currentUserId === userId ? null : prev.currentUserId,
       }));
-      notify({ type: 'info', title: 'Akun pengguna dihapus.' });
+      notify({ type: 'info', title: 'Akun pengguna berhasil dihapus dari Supabase.' });
+      return { ok: true };
+    },
+    [notify, supabaseStatus.configured]
+  );
+
+  const resetUserPasswordByAdmin = useCallback(
+    async (
+      userId: string,
+      newPassword: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const res = await adminResetUserPasswordViaApi(userId, newPassword);
+      if (!res.ok) {
+        const msg = res.error || 'Gagal mereset password pengguna.';
+        notify({ type: 'error', title: 'Reset Password Gagal', description: msg });
+        return { ok: false, error: msg };
+      }
+      notify({
+        type: 'success',
+        title: 'Password berhasil direset!',
+        description: res.message || 'Password baru langsung aktif di Supabase Authentication.',
+      });
+      return { ok: true };
     },
     [notify]
   );
@@ -1687,6 +1780,7 @@ export function AppStoreProvider({
     addUserByAdmin,
     updateUserByAdmin,
     deleteUserByAdmin,
+    resetUserPasswordByAdmin,
     markNotificationRead,
     markAllNotificationsRead,
     updateWebsiteSettings,

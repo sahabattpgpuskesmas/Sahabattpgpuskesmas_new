@@ -1,19 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
   Plus,
   QrCode,
+  RefreshCw,
   Save,
+  ShieldCheck,
   Trash2,
   Upload,
   UserPlus,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
 import { EventType, UserProfile } from '@/lib/types';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
+import { fetchAdminUsersApiStatus } from '@/lib/supabase-service';
 
 // ============================================================
 // E. MANAJEMEN KOMUNITAS (DISKUSI, KOMENTAR, EVENT)
@@ -577,104 +585,369 @@ export function AdminDonationsTab() {
 // ============================================================
 // G. MANAJEMEN PENGGUNA & PENGATURAN WEBSITE
 // ============================================================
+function generateStrongPassword(length = 12): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*';
+  const all = upper + lower + digits + symbols;
+
+  const getRandomIndex = (max: number) => {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return arr[0] % max;
+  };
+
+  const chars = [
+    upper[getRandomIndex(upper.length)],
+    lower[getRandomIndex(lower.length)],
+    digits[getRandomIndex(digits.length)],
+    symbols[getRandomIndex(symbols.length)],
+  ];
+  for (let i = chars.length; i < length; i += 1) {
+    chars.push(all[getRandomIndex(all.length)]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = getRandomIndex(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 export function AdminUsersSettingsTab() {
   const {
     state,
+    currentUser,
     addUserByAdmin,
     updateUserByAdmin,
     deleteUserByAdmin,
+    resetUserPasswordByAdmin,
+    refreshFromSupabase,
     updateWebsiteSettings,
     requestConfirm,
   } = useAppStore();
 
+  const [adminApiConfigured, setAdminApiConfigured] = useState<boolean | null>(null);
+  const [checkingApi, setCheckingApi] = useState(true);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showAddPassword, setShowAddPassword] = useState(false);
   const [role, setRole] = useState<UserProfile['role']>('anggota');
   const [puskesmas, setPuskesmas] = useState('');
+  const [regency, setRegency] = useState('');
   const [province, setProvince] = useState('DKI Jakarta');
+  const [addingUser, setAddingUser] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addSuccess, setAddSuccess] = useState<string | null>(null);
+
+  // Reset password modal state
+  const [resetTarget, setResetTarget] = useState<UserProfile | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const [contactEmail, setContactEmail] = useState(state.settings.contactEmail);
   const [tagline, setTagline] = useState(state.settings.tagline);
 
-  const handleAddUser = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    fetchAdminUsersApiStatus()
+      .then((res) => {
+        if (!active) return;
+        setAdminApiConfigured(res.adminApiConfigured);
+        if (res.adminApiConfigured && res.ok) {
+          void refreshFromSupabase();
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setAdminApiConfigured(false);
+      })
+      .finally(() => {
+        if (!active) return;
+        setCheckingApi(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshFromSupabase]);
+
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) return;
-    addUserByAdmin({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      role,
-      puskesmas: puskesmas.trim() || 'Puskesmas Indonesia',
-      regency: 'Indonesia',
-      province,
-      active: true,
-    });
-    setName('');
-    setEmail('');
-    setPuskesmas('');
+    setAddError(null);
+    setAddSuccess(null);
+
+    if (!name.trim() || !email.trim()) {
+      setAddError('Nama lengkap dan email wajib diisi.');
+      return;
+    }
+    if (password.length < 6 || password.length > 128) {
+      setAddError('Password wajib diisi minimal 6 karakter (maks. 128 karakter).');
+      return;
+    }
+
+    setAddingUser(true);
+    try {
+      const result = await addUserByAdmin({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        role,
+        puskesmas: puskesmas.trim() || 'Puskesmas Indonesia',
+        regency: regency.trim() || 'Indonesia',
+        province: province.trim() || 'DKI Jakarta',
+        active: true,
+      });
+
+      if (result.ok) {
+        setAddSuccess(
+          `Akun ${email.trim().toLowerCase()} berhasil dibuat dan tersimpan ke Supabase Authentication serta tabel public.users.`
+        );
+        setName('');
+        setEmail('');
+        setPassword('');
+        setShowAddPassword(false);
+        setPuskesmas('');
+        setRegency('');
+      } else {
+        setAddError(result.error || 'Gagal menambahkan pengguna ke Supabase.');
+      }
+    } finally {
+      setAddingUser(false);
+    }
+  };
+
+  const openResetModal = (usr: UserProfile) => {
+    setResetTarget(usr);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowResetPassword(false);
+    setResetError(null);
+  };
+
+  const closeResetModal = () => {
+    if (resettingPassword) return;
+    setResetTarget(null);
+    setNewPassword('');
+    setConfirmPassword('');
+    setResetError(null);
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetError(null);
+
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      setResetError('Password baru minimal 6 karakter (maks. 128 karakter).');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setResetError('Konfirmasi password baru tidak sama.');
+      return;
+    }
+
+    setResettingPassword(true);
+    try {
+      const res = await resetUserPasswordByAdmin(resetTarget.id, newPassword);
+      if (res.ok) {
+        setResetTarget(null);
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        setResetError(res.error || 'Gagal mereset password pengguna.');
+      }
+    } finally {
+      setResettingPassword(false);
+    }
   };
 
   return (
     <div className="space-y-6">
+      {/* Admin API Readiness Notice */}
+      {!checkingApi && adminApiConfigured === false && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="space-y-1">
+              <p className="font-bold">
+                Konfigurasi Server Diperlukan untuk Membuat & Mereset Password
+              </p>
+              <p className="leading-relaxed text-amber-800">
+                Tambahkan secret{' '}
+                <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-semibold text-amber-950">
+                  SUPABASE_SERVICE_ROLE_KEY
+                </code>{' '}
+                (ambil <em>Secret key</em> <code className="font-mono">sb_secret_...</code> atau
+                legacy <code className="font-mono">service_role</code> dari Supabase Dashboard →
+                Project Settings → API Keys) ke panel <strong>Secrets</strong> proyek ini. Jangan
+                gunakan awalan <code className="font-mono">NEXT_PUBLIC_</code> agar kunci tetap
+                aman di sisi server.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Add User */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex items-center gap-2">
-          <UserPlus className="h-5 w-5 text-teal-600" />
-          <h2 className="font-display text-base font-bold text-slate-900">
-            Tambah Profil Pengguna
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-5 w-5 text-teal-600" />
+            <h2 className="font-display text-base font-bold text-slate-900">
+              Tambah Profil Pengguna
+            </h2>
+          </div>
+          {!checkingApi && adminApiConfigured && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Supabase Auth Admin Aktif
+            </span>
+          )}
         </div>
         <p className="mt-2 text-xs text-slate-500 leading-relaxed">
-          Akun login dibuat melalui menu <strong>Authentication → Users</strong> di dashboard Supabase atau formulir <strong>Daftar Anggota</strong>. Tabel di bawah menampilkan dan memperbarui peran (<code className="font-mono">administrator</code>, <code className="font-mono">editor</code>, <code className="font-mono">anggota</code>) pada tabel <code className="font-mono">public.users</code>.
+          Admin dapat langsung menetapkan password saat menambahkan akun baru. Data otomatis
+          tersimpan di <strong>Supabase Authentication</strong> dan tabel{' '}
+          <code className="font-mono">public.users</code> sehingga pengguna bisa langsung login.
         </p>
+
         <form onSubmit={handleAddUser} className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nama Lengkap & Gelar"
-            className="rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-            required
-          />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            className="rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-            required
-          />
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as UserProfile['role'])}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="anggota">Anggota Komunitas</option>
-            <option value="editor">Editor / Kontributor</option>
-            <option value="administrator">Administrator</option>
-          </select>
-          <input
-            type="text"
-            value={puskesmas}
-            onChange={(e) => setPuskesmas(e.target.value)}
-            placeholder="Nama Puskesmas"
-            className="rounded-xl border border-slate-200 px-3.5 py-2 text-sm md:col-span-2"
-          />
-          <div className="flex gap-2">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600">
+              Nama Lengkap & Gelar
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Contoh: Siti Rahmawati, S.Gz"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600">Email Login</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nama@puskesmas.go.id"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600">Hak Akses</label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as UserProfile['role'])}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              <option value="anggota">Anggota Komunitas</option>
+              <option value="editor">Editor / Kontributor</option>
+              <option value="administrator">Super Admin (Administrator)</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-semibold text-slate-600">
+              Password Awal (min. 6 karakter)
+            </label>
+            <div className="mt-1 flex items-center gap-2">
+              <div className="relative flex-1">
+                <input
+                  type={showAddPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Tetapkan password login pengguna"
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 pr-10 text-sm"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAddPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showAddPassword ? 'Sembunyikan password' : 'Lihat password'}
+                >
+                  {showAddPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPassword(generateStrongPassword(12));
+                  setShowAddPassword(true);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Buat Acak
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600">Provinsi</label>
             <input
               type="text"
               value={province}
               onChange={(e) => setProvince(e.target.value)}
               placeholder="Provinsi"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
             />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-semibold text-slate-600">Nama Puskesmas</label>
+            <input
+              type="text"
+              value={puskesmas}
+              onChange={(e) => setPuskesmas(e.target.value)}
+              placeholder="Contoh: Puskesmas Kebayoran Baru"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <label className="block text-[11px] font-semibold text-slate-600">
+                Kabupaten / Kota
+              </label>
+              <input
+                type="text"
+                value={regency}
+                onChange={(e) => setRegency(e.target.value)}
+                placeholder="Indonesia"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
             <button
               type="submit"
-              className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+              disabled={addingUser}
+              className="inline-flex items-center justify-center rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
             >
-              Tambah
+              {addingUser ? 'Menyimpan...' : 'Tambah'}
             </button>
           </div>
         </form>
+
+        {addError && (
+          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+            {addError}
+          </div>
+        )}
+        {addSuccess && (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+            {addSuccess}
+          </div>
+        )}
       </section>
 
       {/* Users Table */}
@@ -696,62 +969,241 @@ export function AdminUsersSettingsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {state.users.map((usr) => (
-                <tr key={usr.id}>
-                  <td className="px-5 py-3">
-                    <p className="font-semibold text-slate-900">{usr.name}</p>
-                    <p className="text-xs text-slate-500">{usr.email}</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
-                    {usr.puskesmas} · {usr.province}
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={usr.role}
-                      onChange={(e) =>
-                        updateUserByAdmin(usr.id, { role: e.target.value as UserProfile['role'] })
-                      }
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800"
-                    >
-                      <option value="administrator">Administrator</option>
-                      <option value="editor">Editor</option>
-                      <option value="anggota">Anggota</option>
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => updateUserByAdmin(usr.id, { active: !usr.active })}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                        usr.active ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'
-                      }`}
-                    >
-                      {usr.active ? 'Aktif' : 'Nonaktif'}
-                    </button>
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: 'Hapus Akun Pengguna?',
-                          description: `Akun ${usr.name} (${usr.email}) akan dihapus.`,
-                          confirmLabel: 'Hapus',
-                          danger: true,
-                          onConfirm: () => deleteUserByAdmin(usr.id),
-                        })
-                      }
-                      className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {state.users.map((usr) => {
+                const isSelf = usr.id === currentUser?.id;
+                return (
+                  <tr key={usr.id}>
+                    <td className="px-5 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-semibold text-slate-900">{usr.name}</p>
+                        {isSelf && (
+                          <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-700">
+                            Akun Anda
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">{usr.email}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {usr.puskesmas} · {usr.province}
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        value={usr.role}
+                        disabled={isSelf}
+                        title={
+                          isSelf
+                            ? 'Tidak dapat menurunkan role akun Super Admin Anda sendiri'
+                            : 'Ubah role pengguna'
+                        }
+                        onChange={(e) => {
+                          void updateUserByAdmin(usr.id, {
+                            role: e.target.value as UserProfile['role'],
+                          });
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+                      >
+                        <option value="administrator">Super Admin</option>
+                        <option value="editor">Editor</option>
+                        <option value="anggota">Anggota</option>
+                      </select>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        disabled={isSelf}
+                        title={
+                          isSelf
+                            ? 'Tidak dapat menonaktifkan akun Anda sendiri'
+                            : 'Ubah status aktif akun'
+                        }
+                        onClick={() => {
+                          void updateUserByAdmin(usr.id, { active: !usr.active });
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${
+                          usr.active ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {usr.active ? 'Aktif' : 'Nonaktif'}
+                      </button>
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openResetModal(usr)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                          title="Reset Password Pengguna"
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Reset Password</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          title={
+                            isSelf
+                              ? 'Tidak dapat menghapus akun Super Admin yang sedang digunakan'
+                              : 'Hapus Akun Pengguna'
+                          }
+                          onClick={() =>
+                            requestConfirm({
+                              title: 'Hapus Akun Pengguna?',
+                              description: `Akun ${usr.name} (${usr.email}) akan dihapus dari Supabase Authentication dan public.users.`,
+                              confirmLabel: 'Hapus',
+                              danger: true,
+                              onConfirm: () => {
+                                void deleteUserByAdmin(usr.id);
+                              },
+                            })
+                          }
+                          className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </section>
+
+      {/* Reset Password Modal */}
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-password-modal-title"
+          onClick={closeResetModal}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                  <KeyRound className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3
+                    id="reset-password-modal-title"
+                    className="font-display text-sm font-bold text-slate-900"
+                  >
+                    Reset Password Pengguna
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {resetTarget.name} · {resetTarget.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeResetModal}
+                disabled={resettingPassword}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                aria-label="Tutup modal reset password"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmResetPassword} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Password Baru (min. 6 karakter)
+                </label>
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type={showResetPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Masukkan password baru"
+                      minLength={6}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2 pr-10 text-sm"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      aria-label={showResetPassword ? 'Sembunyikan password' : 'Lihat password'}
+                    >
+                      {showResetPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const generated = generateStrongPassword(12);
+                      setNewPassword(generated);
+                      setConfirmPassword(generated);
+                      setShowResetPassword(true);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Acak
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Konfirmasi Password Baru
+                </label>
+                <input
+                  type={showResetPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ulangi password baru"
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+                  required
+                />
+              </div>
+
+              {resetError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  {resetError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeResetModal}
+                  disabled={resettingPassword}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={resettingPassword}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {resettingPassword ? 'Menyimpan...' : 'Simpan Password Baru'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* General Site Settings */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">

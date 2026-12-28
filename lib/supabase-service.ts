@@ -1031,3 +1031,150 @@ export async function signOutFromSupabase(): Promise<void> {
   await client.auth.signOut();
 }
 
+// ---------- SUPER ADMIN SERVER API HELPERS (Uses Bearer JWT) ----------
+async function getSupabaseBearerToken(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data } = await client.auth.getSession();
+  return data.session?.access_token || null;
+}
+
+export async function fetchAdminUsersApiStatus(): Promise<{
+  ok: boolean;
+  adminApiConfigured: boolean;
+  users?: UserProfile[];
+  error?: string;
+}> {
+  const token = await getSupabaseBearerToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch('/api/admin/users', {
+    method: 'GET',
+    headers,
+    cache: 'no-store',
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    adminApiConfigured?: boolean;
+    users?: UserProfile[];
+    error?: string;
+  };
+  return {
+    ok: Boolean(json.ok && res.ok),
+    adminApiConfigured: Boolean(json.adminApiConfigured),
+    users: Array.isArray(json.users) ? json.users : undefined,
+    error: json.error,
+  };
+}
+
+export async function adminCreateUserViaApi(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: UserProfile['role'];
+  puskesmas: string;
+  regency: string;
+  province: string;
+}): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const token = await getSupabaseBearerToken();
+  if (!token) {
+    return { ok: false, error: 'Sesi login Super Admin tidak aktif. Silakan masuk ulang.' };
+  }
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    user?: UserProfile;
+    error?: string;
+  };
+  if (!res.ok || !json.ok || !json.user) {
+    return { ok: false, error: json.error || 'Gagal menambahkan pengguna ke Supabase.' };
+  }
+  return { ok: true, user: json.user };
+}
+
+export async function adminUpdateUserViaApi(
+  userId: string,
+  updates: Partial<Pick<UserProfile, 'name' | 'role' | 'puskesmas' | 'regency' | 'province' | 'active'>>
+): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const token = await getSupabaseBearerToken();
+  if (!token) {
+    return { ok: false, error: 'Sesi login Super Admin tidak aktif. Silakan masuk ulang.' };
+  }
+  const res = await fetch('/api/admin/users', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ userId, ...updates }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    user?: UserProfile;
+    error?: string;
+  };
+  if (!res.ok || !json.ok || !json.user) {
+    return { ok: false, error: json.error || 'Gagal memperbarui data pengguna.' };
+  }
+  return { ok: true, user: json.user };
+}
+
+export async function adminDeleteUserViaApi(
+  userId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const token = await getSupabaseBearerToken();
+  if (!token) {
+    return { ok: false, error: 'Sesi login Super Admin tidak aktif. Silakan masuk ulang.' };
+  }
+  const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+  };
+  if (!res.ok || !json.ok) {
+    return { ok: false, error: json.error || 'Gagal menghapus pengguna dari Supabase.' };
+  }
+  return { ok: true };
+}
+
+export async function adminResetUserPasswordViaApi(
+  userId: string,
+  newPassword: string
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  const token = await getSupabaseBearerToken();
+  if (!token) {
+    return { ok: false, error: 'Sesi login Super Admin tidak aktif. Silakan masuk ulang.' };
+  }
+  const res = await fetch('/api/admin/users/reset-password', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ userId, newPassword }),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    message?: string;
+    error?: string;
+  };
+  if (!res.ok || !json.ok) {
+    return { ok: false, error: json.error || 'Gagal mereset password pengguna.' };
+  }
+  return { ok: true, message: json.message };
+}
+
+
