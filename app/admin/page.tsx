@@ -427,9 +427,9 @@ on conflict (id) do update set role = 'administrator', active = true;`;
           )}
 
           {activeTab === 'documents' && <AdminDocumentsTab />}
-          {activeTab === 'articles' && <AdminArticlesTab />}
-          {activeTab === 'media' && <AdminMediaTab />}
-          {activeTab === 'products' && isAdmin && <AdminProductsTab />}
+          {activeTab === 'articles' && <AdminArticlesTab onOpenMaster={() => setActiveTab('master')} />}
+          {activeTab === 'media' && <AdminMediaTab onOpenMaster={() => setActiveTab('master')} />}
+          {activeTab === 'products' && isAdmin && <AdminProductsTab onOpenMaster={() => setActiveTab('master')} />}
           {activeTab === 'community' && isAdmin && <AdminCommunityTab />}
           {activeTab === 'donations' && isAdmin && <AdminDonationsTab />}
           {activeTab === 'master' && isAdmin && <AdminMasterDataTab />}

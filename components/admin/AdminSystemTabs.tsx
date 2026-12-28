@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Check,
   CheckCircle2,
   Copy,
@@ -9,11 +10,13 @@ import {
   Edit3,
   ExternalLink,
   FolderOpen,
+  Image as ImageIcon,
   Layers,
   Plus,
   RefreshCw,
   Save,
   ShieldCheck,
+  ShoppingBag,
   Tags,
   Trash2,
   X,
@@ -35,6 +38,7 @@ interface MasterListManagerProps {
   placeholderName: string;
   placeholderDesc: string;
   items: MasterItem[];
+  usageUnit?: string;
   countUsage: (name: string) => number;
   onAdd: (input: { name: string; description?: string; active?: boolean }) => void;
   onUpdate: (id: string, updates: Partial<MasterItem>) => void;
@@ -48,6 +52,7 @@ function MasterListManager({
   placeholderName,
   placeholderDesc,
   items,
+  usageUnit = 'dok',
   countUsage,
   onAdd,
   onUpdate,
@@ -164,7 +169,7 @@ function MasterListManager({
                     )}
                   </td>
                   <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-slate-700 tabular-nums">
-                    {usage} dok
+                    {usage} {usageUnit}
                   </td>
                   <td className="px-4 py-3">
                     <button
@@ -217,7 +222,7 @@ function MasterListManager({
                                 title: `Hapus "${item.name}"?`,
                                 description:
                                   usage > 0
-                                    ? `Saat ini ada ${usage} dokumen yang memakai label ini. Dokumen lama tetap tersimpan, namun label tidak akan muncul pada pilihan baru.`
+                                    ? `Saat ini ada ${usage} ${usageUnit} yang memakai label ini. Data lama tetap tersimpan, namun label tidak akan muncul pada pilihan baru.`
                                     : 'Item master ini akan dihapus dari daftar pilihan dan filter.',
                                 confirmLabel: 'Hapus',
                                 danger: true,
@@ -244,7 +249,7 @@ function MasterListManager({
 }
 
 // ============================================================
-// A. MASTER KATEGORI PROGRAM & MASTER JENIS DOKUMEN
+// A. MASTER KATEGORI DOKUMEN, MEDIA, PRODUK & ARTIKEL
 // ============================================================
 export function AdminMasterDataTab() {
   const {
@@ -255,21 +260,36 @@ export function AdminMasterDataTab() {
     addDocumentType,
     updateDocumentType,
     deleteDocumentType,
+    addMediaCategory,
+    updateMediaCategory,
+    deleteMediaCategory,
+    addProductCategory,
+    updateProductCategory,
+    deleteProductCategory,
+    addArticleCategory,
+    updateArticleCategory,
+    deleteArticleCategory,
   } = useAppStore();
 
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-teal-200 bg-teal-50/60 px-5 py-4 text-xs sm:text-sm text-teal-950 leading-relaxed">
-        <strong>Master Data Dinamis:</strong> Setiap kategori program dan jenis dokumen yang Anda tambahkan atau ubah di sini akan otomatis muncul pada formulir unggah dokumen Admin, filter halaman <strong>Dokumen Gizi</strong>, dan tersinkron ke tabel Supabase (<code className="font-mono">program_categories</code> & <code className="font-mono">document_types</code>).
+        <strong>Master Data Dinamis:</strong> Setiap kategori yang Anda tambahkan, ubah, aktifkan/nonaktifkan, atau hapus di sini akan otomatis tampil pada formulir Admin serta filter halaman publik <strong>Dokumen Gizi</strong>, <strong>Media Edukasi</strong>, <strong>Produk</strong>, dan <strong>Artikel</strong>. Jika terhubung ke Supabase, data tersinkron ke tabel{' '}
+        <code className="font-mono">program_categories</code>,{' '}
+        <code className="font-mono">document_types</code>,{' '}
+        <code className="font-mono">media_categories</code>,{' '}
+        <code className="font-mono">product_categories</code>, dan{' '}
+        <code className="font-mono">article_categories</code>.
       </div>
 
       <MasterListManager
-        title="Master Kategori Program Gizi"
+        title="Master Kategori Program Gizi (Dokumen)"
         subtitle="Kelola kategori program seperti PMT, Stunting, Gizi Balita, atau tambahkan program baru."
         icon={<Tags className="h-5 w-5" />}
         placeholderName="Nama kategori baru (mis. Gizi Lansia)"
         placeholderDesc="Keterangan singkat program (opsional)"
         items={state.programCategories}
+        usageUnit="dok"
         countUsage={(name) => state.documents.filter((d) => d.programCategory === name).length}
         onAdd={addProgramCategory}
         onUpdate={updateProgramCategory}
@@ -277,16 +297,59 @@ export function AdminMasterDataTab() {
       />
 
       <MasterListManager
-        title="Master Jenis Dokumen Gizi"
+        title="Master Jenis Dokumen Gizi (Dokumen)"
         subtitle="Kelola jenis dokumen seperti SOP, Pedoman, Formulir, Format Laporan, atau lainnya."
         icon={<Layers className="h-5 w-5" />}
         placeholderName="Jenis dokumen baru (mis. Checklist)"
         placeholderDesc="Keterangan singkat jenis dokumen (opsional)"
         items={state.documentTypes}
+        usageUnit="dok"
         countUsage={(name) => state.documents.filter((d) => d.documentType === name).length}
         onAdd={addDocumentType}
         onUpdate={updateDocumentType}
         onDelete={deleteDocumentType}
+      />
+
+      <MasterListManager
+        title="Master Kategori Media Edukasi"
+        subtitle="Kelola kategori media seperti Poster, Leaflet, Infografis, Presentasi PPT, Video Edukasi, atau tambahkan kategori baru."
+        icon={<ImageIcon className="h-5 w-5" />}
+        placeholderName="Kategori media baru (mis. Flyer Digital)"
+        placeholderDesc="Keterangan singkat kategori media (opsional)"
+        items={state.mediaCategories}
+        usageUnit="media"
+        countUsage={(name) => state.educationalMedia.filter((m) => m.mediaCategory === name).length}
+        onAdd={addMediaCategory}
+        onUpdate={updateMediaCategory}
+        onDelete={deleteMediaCategory}
+      />
+
+      <MasterListManager
+        title="Master Kategori Produk & Media Cetak"
+        subtitle="Kelola kategori produk seperti Buku Edukasi, Flashcard, Poster Cetak, Alat Peraga, atau E-Katalog."
+        icon={<ShoppingBag className="h-5 w-5" />}
+        placeholderName="Kategori produk baru (mis. Lembar Balik)"
+        placeholderDesc="Keterangan singkat kategori produk (opsional)"
+        items={state.productCategories}
+        usageUnit="produk"
+        countUsage={(name) => state.products.filter((p) => p.category === name).length}
+        onAdd={addProductCategory}
+        onUpdate={updateProductCategory}
+        onDelete={deleteProductCategory}
+      />
+
+      <MasterListManager
+        title="Master Kategori Artikel & Insight Gizi"
+        subtitle="Kelola kategori artikel seperti Kegiatan, Inovasi, Tips & Edukasi, atau Kisah Inspiratif."
+        icon={<BookOpen className="h-5 w-5" />}
+        placeholderName="Kategori artikel baru (mis. Laporan Kegiatan)"
+        placeholderDesc="Keterangan singkat kategori artikel (opsional)"
+        items={state.articleCategories}
+        usageUnit="artikel"
+        countUsage={(name) => state.articles.filter((a) => a.category === name).length}
+        onAdd={addArticleCategory}
+        onUpdate={updateArticleCategory}
+        onDelete={deleteArticleCategory}
       />
     </div>
   );

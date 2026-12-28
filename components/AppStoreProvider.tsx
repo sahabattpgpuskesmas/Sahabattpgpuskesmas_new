@@ -63,13 +63,14 @@ import {
   updateArticleInSupabase,
   updateDocumentInSupabase,
   updateDonationStatusInSupabase,
+  updateEventInSupabase,
   updateMasterItemInSupabase,
   updateMediaInSupabase,
   updateProductInSupabase,
   updateUserInSupabase,
   upsertWebsiteSettingsInSupabase,
 } from '@/lib/supabase-service';
-import { downloadNutritionDocument } from '@/lib/download-helper';
+import { downloadEducationalMedia, downloadNutritionDocument } from '@/lib/download-helper';
 
 const STORAGE_KEY = 'sahabat_tpg_portal_state_v1';
 
@@ -105,9 +106,12 @@ interface AppStoreContextValue {
   openGlobalSearch: (initialQuery?: string) => void;
   closeGlobalSearch: () => void;
   pendingDownloadDoc: NutritionDocument | null;
+  pendingDownloadMedia: EducationalMedia | null;
   requestDocumentDownload: (doc: NutritionDocument) => void;
+  requestMediaDownload: (media: EducationalMedia) => void;
   closeDownloadModal: () => void;
   confirmFreeDocumentDownload: () => void;
+  confirmFreeMediaDownload: () => void;
   toasts: ToastItem[];
   notify: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -139,6 +143,15 @@ interface AppStoreContextValue {
   addDocumentType: (input: { name: string; description?: string; active?: boolean }) => void;
   updateDocumentType: (id: string, updates: Partial<MasterItem>) => void;
   deleteDocumentType: (id: string) => void;
+  addMediaCategory: (input: { name: string; description?: string; active?: boolean }) => void;
+  updateMediaCategory: (id: string, updates: Partial<MasterItem>) => void;
+  deleteMediaCategory: (id: string) => void;
+  addProductCategory: (input: { name: string; description?: string; active?: boolean }) => void;
+  updateProductCategory: (id: string, updates: Partial<MasterItem>) => void;
+  deleteProductCategory: (id: string) => void;
+  addArticleCategory: (input: { name: string; description?: string; active?: boolean }) => void;
+  updateArticleCategory: (id: string, updates: Partial<MasterItem>) => void;
+  deleteArticleCategory: (id: string) => void;
   refreshFromSupabase: () => Promise<boolean>;
 
   // Documents CRUD & interactions
@@ -178,6 +191,7 @@ interface AppStoreContextValue {
   addComment: (topicId: string, body: string, parentId?: string) => boolean;
   deleteComment: (commentId: string) => void;
   addEvent: (event: Omit<CommunityEvent, 'id' | 'registeredUserIds'>) => void;
+  updateEvent: (eventId: string, updates: Partial<CommunityEvent>) => void;
   deleteEvent: (eventId: string) => void;
   toggleEventRegistration: (eventId: string) => boolean;
 
@@ -240,6 +254,7 @@ export function AppStoreProvider({
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [globalSearchInitialQuery, setGlobalSearchInitialQuery] = useState('');
   const [pendingDownloadDoc, setPendingDownloadDoc] = useState<NutritionDocument | null>(null);
+  const [pendingDownloadMedia, setPendingDownloadMedia] = useState<EducationalMedia | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogOptions | null>(null);
 
@@ -319,6 +334,18 @@ export function AppStoreProvider({
                 Array.isArray(parsed.documentTypes) && parsed.documentTypes.length > 0
                   ? parsed.documentTypes
                   : prev.documentTypes,
+              mediaCategories:
+                Array.isArray(parsed.mediaCategories) && parsed.mediaCategories.length > 0
+                  ? parsed.mediaCategories
+                  : prev.mediaCategories,
+              productCategories:
+                Array.isArray(parsed.productCategories) && parsed.productCategories.length > 0
+                  ? parsed.productCategories
+                  : prev.productCategories,
+              articleCategories:
+                Array.isArray(parsed.articleCategories) && parsed.articleCategories.length > 0
+                  ? parsed.articleCategories
+                  : prev.articleCategories,
               documents: Array.isArray(parsed.documents) ? parsed.documents : prev.documents,
               articles: Array.isArray(parsed.articles) ? parsed.articles : prev.articles,
               educationalMedia: Array.isArray(parsed.educationalMedia)
@@ -538,11 +565,18 @@ export function AppStoreProvider({
   }, []);
 
   const requestDocumentDownload = useCallback((doc: NutritionDocument) => {
+    setPendingDownloadMedia(null);
     setPendingDownloadDoc(doc);
+  }, []);
+
+  const requestMediaDownload = useCallback((media: EducationalMedia) => {
+    setPendingDownloadDoc(null);
+    setPendingDownloadMedia(media);
   }, []);
 
   const closeDownloadModal = useCallback(() => {
     setPendingDownloadDoc(null);
+    setPendingDownloadMedia(null);
   }, []);
 
   const currentUser = useMemo(() => {
@@ -927,6 +961,255 @@ export function AppStoreProvider({
     [supabaseStatus.configured, notify]
   );
 
+  // Master Data: Media Categories
+  const addMediaCategory = useCallback(
+    (input: { name: string; description?: string; active?: boolean }) => {
+      const trimmed = input.name.trim();
+      if (!trimmed) return;
+      if (state.mediaCategories.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+        notify({ type: 'error', title: `Kategori media "${trimmed}" sudah ada.` });
+        return;
+      }
+      const tempId = makeId('mcat');
+      const created: MasterItem = {
+        id: tempId,
+        name: trimmed,
+        description: input.description?.trim() || '',
+        active: input.active ?? true,
+        sortOrder: state.mediaCategories.length + 1,
+      };
+      setState((prev) => ({ ...prev, mediaCategories: [...prev.mediaCategories, created] }));
+      if (supabaseStatus.configured) {
+        void insertMasterItemInSupabase('media_categories', created)
+          .then((saved) => {
+            if (saved) {
+              setState((prev) => ({
+                ...prev,
+                mediaCategories: prev.mediaCategories.map((c) => (c.id === tempId ? saved : c)),
+              }));
+            }
+          })
+          .catch(() => undefined);
+      }
+      notify({ type: 'success', title: `Kategori media "${trimmed}" ditambahkan.` });
+    },
+    [state.mediaCategories, supabaseStatus.configured, notify]
+  );
+
+  const updateMediaCategory = useCallback(
+    (id: string, updates: Partial<MasterItem>) => {
+      setState((prev) => {
+        const target = prev.mediaCategories.find((c) => c.id === id);
+        const renamed =
+          target && updates.name && updates.name.trim() && updates.name.trim() !== target.name
+            ? { oldName: target.name, newName: updates.name.trim() }
+            : null;
+        return {
+          ...prev,
+          mediaCategories: prev.mediaCategories.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  ...updates,
+                  name: updates.name !== undefined ? updates.name.trim() : c.name,
+                }
+              : c
+          ),
+          educationalMedia: renamed
+            ? prev.educationalMedia.map((m) =>
+                m.mediaCategory === renamed.oldName ? { ...m, mediaCategory: renamed.newName } : m
+              )
+            : prev.educationalMedia,
+        };
+      });
+      if (supabaseStatus.configured) {
+        void updateMasterItemInSupabase('media_categories', id, updates).catch(() => undefined);
+      }
+      notify({ type: 'success', title: 'Master kategori media diperbarui.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
+  const deleteMediaCategory = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        mediaCategories: prev.mediaCategories.filter((c) => c.id !== id),
+      }));
+      if (supabaseStatus.configured) {
+        void deleteMasterItemInSupabase('media_categories', id).catch(() => undefined);
+      }
+      notify({ type: 'info', title: 'Kategori media dihapus.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
+  // Master Data: Product Categories
+  const addProductCategory = useCallback(
+    (input: { name: string; description?: string; active?: boolean }) => {
+      const trimmed = input.name.trim();
+      if (!trimmed) return;
+      if (state.productCategories.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+        notify({ type: 'error', title: `Kategori produk "${trimmed}" sudah ada.` });
+        return;
+      }
+      const tempId = makeId('pcat');
+      const created: MasterItem = {
+        id: tempId,
+        name: trimmed,
+        description: input.description?.trim() || '',
+        active: input.active ?? true,
+        sortOrder: state.productCategories.length + 1,
+      };
+      setState((prev) => ({ ...prev, productCategories: [...prev.productCategories, created] }));
+      if (supabaseStatus.configured) {
+        void insertMasterItemInSupabase('product_categories', created)
+          .then((saved) => {
+            if (saved) {
+              setState((prev) => ({
+                ...prev,
+                productCategories: prev.productCategories.map((c) => (c.id === tempId ? saved : c)),
+              }));
+            }
+          })
+          .catch(() => undefined);
+      }
+      notify({ type: 'success', title: `Kategori produk "${trimmed}" ditambahkan.` });
+    },
+    [state.productCategories, supabaseStatus.configured, notify]
+  );
+
+  const updateProductCategory = useCallback(
+    (id: string, updates: Partial<MasterItem>) => {
+      setState((prev) => {
+        const target = prev.productCategories.find((c) => c.id === id);
+        const renamed =
+          target && updates.name && updates.name.trim() && updates.name.trim() !== target.name
+            ? { oldName: target.name, newName: updates.name.trim() }
+            : null;
+        return {
+          ...prev,
+          productCategories: prev.productCategories.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  ...updates,
+                  name: updates.name !== undefined ? updates.name.trim() : c.name,
+                }
+              : c
+          ),
+          products: renamed
+            ? prev.products.map((p) =>
+                p.category === renamed.oldName ? { ...p, category: renamed.newName } : p
+              )
+            : prev.products,
+        };
+      });
+      if (supabaseStatus.configured) {
+        void updateMasterItemInSupabase('product_categories', id, updates).catch(() => undefined);
+      }
+      notify({ type: 'success', title: 'Master kategori produk diperbarui.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
+  const deleteProductCategory = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        productCategories: prev.productCategories.filter((c) => c.id !== id),
+      }));
+      if (supabaseStatus.configured) {
+        void deleteMasterItemInSupabase('product_categories', id).catch(() => undefined);
+      }
+      notify({ type: 'info', title: 'Kategori produk dihapus.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
+  // Master Data: Article Categories
+  const addArticleCategory = useCallback(
+    (input: { name: string; description?: string; active?: boolean }) => {
+      const trimmed = input.name.trim();
+      if (!trimmed) return;
+      if (state.articleCategories.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+        notify({ type: 'error', title: `Kategori artikel "${trimmed}" sudah ada.` });
+        return;
+      }
+      const tempId = makeId('acat');
+      const created: MasterItem = {
+        id: tempId,
+        name: trimmed,
+        description: input.description?.trim() || '',
+        active: input.active ?? true,
+        sortOrder: state.articleCategories.length + 1,
+      };
+      setState((prev) => ({ ...prev, articleCategories: [...prev.articleCategories, created] }));
+      if (supabaseStatus.configured) {
+        void insertMasterItemInSupabase('article_categories', created)
+          .then((saved) => {
+            if (saved) {
+              setState((prev) => ({
+                ...prev,
+                articleCategories: prev.articleCategories.map((c) => (c.id === tempId ? saved : c)),
+              }));
+            }
+          })
+          .catch(() => undefined);
+      }
+      notify({ type: 'success', title: `Kategori artikel "${trimmed}" ditambahkan.` });
+    },
+    [state.articleCategories, supabaseStatus.configured, notify]
+  );
+
+  const updateArticleCategory = useCallback(
+    (id: string, updates: Partial<MasterItem>) => {
+      setState((prev) => {
+        const target = prev.articleCategories.find((c) => c.id === id);
+        const renamed =
+          target && updates.name && updates.name.trim() && updates.name.trim() !== target.name
+            ? { oldName: target.name, newName: updates.name.trim() }
+            : null;
+        return {
+          ...prev,
+          articleCategories: prev.articleCategories.map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  ...updates,
+                  name: updates.name !== undefined ? updates.name.trim() : c.name,
+                }
+              : c
+          ),
+          articles: renamed
+            ? prev.articles.map((a) =>
+                a.category === renamed.oldName ? { ...a, category: renamed.newName } : a
+              )
+            : prev.articles,
+        };
+      });
+      if (supabaseStatus.configured) {
+        void updateMasterItemInSupabase('article_categories', id, updates).catch(() => undefined);
+      }
+      notify({ type: 'success', title: 'Master kategori artikel diperbarui.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
+  const deleteArticleCategory = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        articleCategories: prev.articleCategories.filter((c) => c.id !== id),
+      }));
+      if (supabaseStatus.configured) {
+        void deleteMasterItemInSupabase('article_categories', id).catch(() => undefined);
+      }
+      notify({ type: 'info', title: 'Kategori artikel dihapus.' });
+    },
+    [supabaseStatus.configured, notify]
+  );
+
   // Documents
   const incrementDocumentDownload = useCallback(
     (docId: string) => {
@@ -1118,6 +1401,19 @@ export function AppStoreProvider({
     },
     [supabaseStatus.configured]
   );
+
+  const confirmFreeMediaDownload = useCallback(() => {
+    if (!pendingDownloadMedia) return;
+    const media = pendingDownloadMedia;
+    setPendingDownloadMedia(null);
+    downloadEducationalMedia(media);
+    incrementMediaDownload(media.id);
+    notify({
+      type: 'success',
+      title: 'Mengunduh media edukasi gratis...',
+      description: `${media.title} (${media.fileFormat})`,
+    });
+  }, [pendingDownloadMedia, incrementMediaDownload, notify]);
 
   const addMedia = useCallback(
     (media: Omit<EducationalMedia, 'id' | 'downloads' | 'uploadDate'>) => {
@@ -1392,6 +1688,20 @@ export function AppStoreProvider({
         void insertEventInSupabase(created).catch(() => undefined);
       }
       notify({ type: 'success', title: 'Agenda kegiatan berhasil dipublikasikan.' });
+    },
+    [notify, supabaseStatus.configured]
+  );
+
+  const updateEvent = useCallback(
+    (eventId: string, updates: Partial<CommunityEvent>) => {
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((e) => (e.id === eventId ? { ...e, ...updates } : e)),
+      }));
+      if (supabaseStatus.configured) {
+        void updateEventInSupabase(eventId, updates).catch(() => undefined);
+      }
+      notify({ type: 'success', title: 'Agenda kegiatan berhasil diperbarui.' });
     },
     [notify, supabaseStatus.configured]
   );
@@ -1727,9 +2037,12 @@ export function AppStoreProvider({
     openGlobalSearch,
     closeGlobalSearch,
     pendingDownloadDoc,
+    pendingDownloadMedia,
     requestDocumentDownload,
+    requestMediaDownload,
     closeDownloadModal,
     confirmFreeDocumentDownload,
+    confirmFreeMediaDownload,
     toasts,
     notify,
     dismissToast,
@@ -1747,6 +2060,15 @@ export function AppStoreProvider({
     addDocumentType,
     updateDocumentType,
     deleteDocumentType,
+    addMediaCategory,
+    updateMediaCategory,
+    deleteMediaCategory,
+    addProductCategory,
+    updateProductCategory,
+    deleteProductCategory,
+    addArticleCategory,
+    updateArticleCategory,
+    deleteArticleCategory,
     refreshFromSupabase,
     incrementDocumentDownload,
     addDocument,
@@ -1770,6 +2092,7 @@ export function AppStoreProvider({
     addComment,
     deleteComment,
     addEvent,
+    updateEvent,
     deleteEvent,
     toggleEventRegistration,
     submitDonationConfirmation,

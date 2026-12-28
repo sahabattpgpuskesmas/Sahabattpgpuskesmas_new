@@ -67,6 +67,39 @@ create table if not exists public.document_types (
   updated_at timestamptz not null default now()
 );
 
+-- 2.1d media_categories (master kategori media edukasi)
+create table if not exists public.media_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 2.1e product_categories (master kategori produk & media cetak)
+create table if not exists public.product_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 2.1f article_categories (master kategori artikel & insight gizi)
+create table if not exists public.article_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- 2.2 documents (metadata dokumen gizi; berkas disimpan di Google Drive)
 create table if not exists public.documents (
   id uuid primary key default gen_random_uuid(),
@@ -109,10 +142,26 @@ create table if not exists public.articles (
   featured boolean not null default false,
   status public.article_status not null default 'published',
   tags text[] not null default '{}',
+  attachment_file_name text,
+  attachment_file_type text,
+  attachment_file_size text,
+  attachment_drive_file_id text,
+  attachment_view_url text,
+  attachment_download_url text,
+  attachment_blocks jsonb not null default '[]'::jsonb,
   published_at date not null default current_date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Ensure attachment columns exist when upgrading an existing articles table
+alter table public.articles add column if not exists attachment_file_name text;
+alter table public.articles add column if not exists attachment_file_type text;
+alter table public.articles add column if not exists attachment_file_size text;
+alter table public.articles add column if not exists attachment_drive_file_id text;
+alter table public.articles add column if not exists attachment_view_url text;
+alter table public.articles add column if not exists attachment_download_url text;
+alter table public.articles add column if not exists attachment_blocks jsonb not null default '[]'::jsonb;
 
 -- 2.4 educational_media (poster, leaflet, infografis, PPT, video di Google Drive)
 create table if not exists public.educational_media (
@@ -200,10 +249,15 @@ create table if not exists public.events (
   platform text not null,
   quota integer not null default 100 check (quota > 0),
   description text not null default '',
+  flyer_url text,
+  flyer_drive_file_id text,
   status text not null default 'upcoming' check (status in ('upcoming', 'completed')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.events add column if not exists flyer_url text;
+alter table public.events add column if not exists flyer_drive_file_id text;
 
 -- 2.9 event_registrations
 create table if not exists public.event_registrations (
@@ -312,7 +366,8 @@ declare
   tbl text;
 begin
   for tbl in select unnest(array[
-    'users','program_categories','document_types','documents','articles','educational_media','products',
+    'users','program_categories','document_types','media_categories','product_categories','article_categories',
+    'documents','articles','educational_media','products',
     'discussions','events','donations','website_settings'
   ]) loop
     execute format('drop trigger if exists trg_%I_updated_at on public.%I;', tbl, tbl);
@@ -485,6 +540,9 @@ $$;
 alter table public.users enable row level security;
 alter table public.program_categories enable row level security;
 alter table public.document_types enable row level security;
+alter table public.media_categories enable row level security;
+alter table public.product_categories enable row level security;
+alter table public.article_categories enable row level security;
 alter table public.documents enable row level security;
 alter table public.articles enable row level security;
 alter table public.educational_media enable row level security;
@@ -528,6 +586,27 @@ drop policy if exists document_types_public_read on public.document_types;
 create policy document_types_public_read on public.document_types for select using (true);
 drop policy if exists document_types_admin_all on public.document_types;
 create policy document_types_admin_all on public.document_types
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- media_categories (publik baca, hanya admin tulis)
+drop policy if exists media_categories_public_read on public.media_categories;
+create policy media_categories_public_read on public.media_categories for select using (true);
+drop policy if exists media_categories_admin_all on public.media_categories;
+create policy media_categories_admin_all on public.media_categories
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- product_categories (publik baca, hanya admin tulis)
+drop policy if exists product_categories_public_read on public.product_categories;
+create policy product_categories_public_read on public.product_categories for select using (true);
+drop policy if exists product_categories_admin_all on public.product_categories;
+create policy product_categories_admin_all on public.product_categories
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- article_categories (publik baca, hanya admin tulis)
+drop policy if exists article_categories_public_read on public.article_categories;
+create policy article_categories_public_read on public.article_categories for select using (true);
+drop policy if exists article_categories_admin_all on public.article_categories;
+create policy article_categories_admin_all on public.article_categories
   for all using (public.is_admin()) with check (public.is_admin());
 
 -- documents

@@ -27,10 +27,39 @@ export const DEFAULT_DOCUMENT_TYPES: MasterItem[] = [
   { id: 'dtype-7', name: 'Buku Panduan', description: 'Buku saku dan panduan pelaksanaan kegiatan', active: true, sortOrder: 7 },
 ];
 
+export const DEFAULT_MEDIA_CATEGORIES: MasterItem[] = [
+  { id: 'mcat-1', name: 'Poster', description: 'Poster cetak dan digital untuk ruang tunggu Posyandu/Puskesmas', active: true, sortOrder: 1 },
+  { id: 'mcat-2', name: 'Leaflet', description: 'Leaflet edukasi lipat untuk konseling pasien', active: true, sortOrder: 2 },
+  { id: 'mcat-3', name: 'Infografis', description: 'Infografis ringkas untuk media sosial dan WhatsApp', active: true, sortOrder: 3 },
+  { id: 'mcat-4', name: 'Presentasi PPT', description: 'Slide materi penyuluhan dan kelas ibu', active: true, sortOrder: 4 },
+  { id: 'mcat-5', name: 'Video Edukasi', description: 'Video edukasi singkat gizi seimbang dan MPASI', active: true, sortOrder: 5 },
+  { id: 'mcat-6', name: 'Materi Konseling', description: 'Lembar bantu konseling dan KIE gizi Puskesmas', active: true, sortOrder: 6 },
+];
+
+export const DEFAULT_PRODUCT_CATEGORIES: MasterItem[] = [
+  { id: 'pcat-1', name: 'Buku Edukasi', description: 'Buku saku dan panduan edukasi gizi tercetak', active: true, sortOrder: 1 },
+  { id: 'pcat-2', name: 'Flashcard', description: 'Kartu edukasi MPASI dan konseling ibu', active: true, sortOrder: 2 },
+  { id: 'pcat-3', name: 'Poster Cetak', description: 'Poster edukasi gizi siap tempel ukuran A3/A2', active: true, sortOrder: 3 },
+  { id: 'pcat-4', name: 'Leaflet Cetak', description: 'Paket cetak leaflet penyuluhan gizi', active: true, sortOrder: 4 },
+  { id: 'pcat-5', name: 'Alat Peraga', description: 'Flipchart, food model, dan alat peraga konseling', active: true, sortOrder: 5 },
+  { id: 'pcat-6', name: 'Paket Edukasi', description: 'Paket bundel media KIE lengkap Puskesmas', active: true, sortOrder: 6 },
+  { id: 'pcat-7', name: 'E-Katalog', description: 'Produk pengadaan resmi melalui E-Katalog LKPP', active: true, sortOrder: 7 },
+];
+
+export const DEFAULT_ARTICLE_CATEGORIES: MasterItem[] = [
+  { id: 'acat-1', name: 'Kegiatan', description: 'Liputan kegiatan dan pelaksanaan program gizi di lapangan', active: true, sortOrder: 1 },
+  { id: 'acat-2', name: 'Inovasi', description: 'Praktik baik dan inovasi pelayanan gizi Puskesmas', active: true, sortOrder: 2 },
+  { id: 'acat-3', name: 'Tips & Edukasi', description: 'Tips praktis konseling dan edukasi gizi masyarakat', active: true, sortOrder: 3 },
+  { id: 'acat-4', name: 'Kisah Inspiratif', description: 'Cerita inspiratif Tenaga Pelaksana Gizi daerah', active: true, sortOrder: 4 },
+];
+
 export const INITIAL_PORTAL_STATE: PortalState = {
   currentUserId: null,
   programCategories: DEFAULT_PROGRAM_CATEGORIES,
   documentTypes: DEFAULT_DOCUMENT_TYPES,
+  mediaCategories: DEFAULT_MEDIA_CATEGORIES,
+  productCategories: DEFAULT_PRODUCT_CATEGORIES,
+  articleCategories: DEFAULT_ARTICLE_CATEGORIES,
   users: [],
   documents: [
     {

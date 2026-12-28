@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
 import { SafePortalImage } from '@/components/VisualArtwork';
+import { ArticleDocumentRenderer } from '@/components/ArticleDocumentRenderer';
 import { formatDateID } from '@/lib/download-helper';
 
 export default function ArticleDetailPage() {
@@ -130,15 +131,20 @@ export default function ArticleDetailPage() {
             {article.title}
           </h1>
 
-          {/* Author Info */}
+          {/* Author / Activity Executor Info */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-y border-slate-100 py-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700">
                 <User className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">
+                  Penulis / Pelaksana Kegiatan
+                </p>
                 <p className="text-sm font-bold text-slate-900">{article.authorName}</p>
-                <p className="text-xs text-slate-500">{article.authorRole}</p>
+                {article.authorRole && (
+                  <p className="text-xs text-slate-500">{article.authorRole}</p>
+                )}
               </div>
             </div>
 
@@ -174,12 +180,34 @@ export default function ArticleDetailPage() {
           </div>
 
           {/* Article Body */}
-          <div className="mt-7 max-w-3xl space-y-5 text-base leading-[1.8] text-slate-700">
-            <p className="font-medium text-slate-800">{article.excerpt}</p>
-            {article.content.map((paragraph, idx) => (
-              <p key={idx}>{paragraph}</p>
-            ))}
-          </div>
+          {(() => {
+            const hasRichAttachment =
+              (Array.isArray(article.attachmentBlocks) && article.attachmentBlocks.length > 0) ||
+              (article.attachmentFileType === 'PDF' &&
+                typeof article.attachmentDataUrl === 'string' &&
+                article.attachmentDataUrl.startsWith('data:application/pdf')) ||
+              Boolean(article.attachmentDriveFileId);
+
+            return (
+              <div className="mt-7 space-y-6">
+                {article.excerpt && (
+                  <p className="max-w-3xl text-base font-medium leading-[1.8] text-slate-800">
+                    {article.excerpt}
+                  </p>
+                )}
+
+                <ArticleDocumentRenderer article={article} />
+
+                {!hasRichAttachment && article.content.length > 0 && (
+                  <div className="max-w-3xl space-y-5 text-base leading-[1.8] text-slate-700">
+                    {article.content.map((paragraph, idx) => (
+                      <p key={idx}>{paragraph}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Tags & Back Link */}
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">

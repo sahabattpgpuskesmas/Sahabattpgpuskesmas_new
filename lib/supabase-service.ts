@@ -68,6 +68,17 @@ function mapArticleFromDb(row: Record<string, unknown>): NutritionArticle {
     featured: Boolean(row.featured),
     status: (row.status as NutritionArticle['status']) || 'published',
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    attachmentFileName: row.attachment_file_name ? String(row.attachment_file_name) : undefined,
+    attachmentFileType: row.attachment_file_type
+      ? (String(row.attachment_file_type) as NutritionArticle['attachmentFileType'])
+      : undefined,
+    attachmentFileSize: row.attachment_file_size ? String(row.attachment_file_size) : undefined,
+    attachmentDriveFileId: row.attachment_drive_file_id ? String(row.attachment_drive_file_id) : undefined,
+    attachmentViewUrl: row.attachment_view_url ? String(row.attachment_view_url) : undefined,
+    attachmentDownloadUrl: row.attachment_download_url ? String(row.attachment_download_url) : undefined,
+    attachmentBlocks: Array.isArray(row.attachment_blocks)
+      ? (row.attachment_blocks as NutritionArticle['attachmentBlocks'])
+      : undefined,
   };
 }
 
@@ -157,6 +168,8 @@ function mapEventFromDb(row: Record<string, unknown>): CommunityEvent {
     quota: Number(row.quota ?? 100),
     registeredUserIds: [],
     description: String(row.description ?? ''),
+    flyerUrl: row.flyer_url ? String(row.flyer_url) : undefined,
+    flyerDriveFileId: row.flyer_drive_file_id ? String(row.flyer_drive_file_id) : undefined,
     status: (row.status as CommunityEvent['status']) || 'upcoming',
   };
 }
@@ -287,6 +300,9 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   const [
     catsRes,
     typesRes,
+    mediaCatsRes,
+    productCatsRes,
+    articleCatsRes,
     docsRes,
     artsRes,
     mediaRes,
@@ -301,6 +317,9 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   ] = await Promise.all([
     client.from('program_categories').select('*').order('sort_order', { ascending: true }),
     client.from('document_types').select('*').order('sort_order', { ascending: true }),
+    client.from('media_categories').select('*').order('sort_order', { ascending: true }),
+    client.from('product_categories').select('*').order('sort_order', { ascending: true }),
+    client.from('article_categories').select('*').order('sort_order', { ascending: true }),
     client.from('documents').select('*').order('upload_date', { ascending: false }),
     client.from('articles').select('*').order('published_at', { ascending: false }),
     client.from('educational_media').select('*').order('upload_date', { ascending: false }),
@@ -321,6 +340,15 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   if (typesRes.data && typesRes.data.length > 0) {
     partial.documentTypes = typesRes.data.map(mapMasterFromDb);
   }
+  if (mediaCatsRes.data && mediaCatsRes.data.length > 0) {
+    partial.mediaCategories = mediaCatsRes.data.map(mapMasterFromDb);
+  }
+  if (productCatsRes.data && productCatsRes.data.length > 0) {
+    partial.productCategories = productCatsRes.data.map(mapMasterFromDb);
+  }
+  if (articleCatsRes.data && articleCatsRes.data.length > 0) {
+    partial.articleCategories = articleCatsRes.data.map(mapMasterFromDb);
+  }
   if (docsRes.data && docsRes.data.length > 0) partial.documents = docsRes.data.map(mapDocFromDb);
   if (artsRes.data && artsRes.data.length > 0) partial.articles = artsRes.data.map(mapArticleFromDb);
   if (mediaRes.data && mediaRes.data.length > 0) partial.educationalMedia = mediaRes.data.map(mapMediaFromDb);
@@ -338,9 +366,16 @@ export async function fetchPortalStateFromSupabase(): Promise<Partial<PortalStat
   return partial;
 }
 
-// ---------- MASTER KATEGORI & MASTER JENIS DOKUMEN ----------
+// ---------- MASTER KATEGORI & MASTER JENIS DOKUMEN / MEDIA / PRODUK / ARTIKEL ----------
+export type MasterTableName =
+  | 'program_categories'
+  | 'document_types'
+  | 'media_categories'
+  | 'product_categories'
+  | 'article_categories';
+
 export async function insertMasterItemInSupabase(
-  table: 'program_categories' | 'document_types',
+  table: MasterTableName,
   item: Omit<MasterItem, 'id'>
 ): Promise<MasterItem | null> {
   const client = getSupabaseClient();
@@ -360,7 +395,7 @@ export async function insertMasterItemInSupabase(
 }
 
 export async function updateMasterItemInSupabase(
-  table: 'program_categories' | 'document_types',
+  table: MasterTableName,
   id: string,
   updates: Partial<MasterItem>
 ): Promise<void> {
@@ -376,7 +411,7 @@ export async function updateMasterItemInSupabase(
 }
 
 export async function deleteMasterItemInSupabase(
-  table: 'program_categories' | 'document_types',
+  table: MasterTableName,
   id: string
 ): Promise<void> {
   const client = getSupabaseClient();
@@ -447,28 +482,41 @@ export async function deleteDocumentInSupabase(docId: string): Promise<void> {
 export async function insertArticleInSupabase(article: NutritionArticle): Promise<string | null> {
   const client = getSupabaseClient();
   if (!client) return null;
-  const { data, error } = await client
-    .from('articles')
-    .insert({
-      slug: article.slug,
-      title: article.title,
-      excerpt: article.excerpt,
-      content: article.content,
-      category: article.category,
-      cover_image_url: article.coverImage || null,
-      cover_drive_file_id: article.coverDriveFileId || null,
-      palette_theme: article.paletteTheme,
-      author_name: article.authorName,
-      author_role: article.authorRole,
-      read_time_minutes: article.readTimeMinutes,
-      views: article.views,
-      featured: article.featured,
-      status: article.status,
-      tags: article.tags,
-      published_at: article.publishedAt,
-    })
-    .select('id')
-    .single();
+  const basePayload: Record<string, unknown> = {
+    slug: article.slug,
+    title: article.title,
+    excerpt: article.excerpt,
+    content: article.content,
+    category: article.category,
+    cover_image_url: article.coverImage || null,
+    cover_drive_file_id: article.coverDriveFileId || null,
+    palette_theme: article.paletteTheme,
+    author_name: article.authorName,
+    author_role: article.authorRole,
+    read_time_minutes: article.readTimeMinutes,
+    views: article.views,
+    featured: article.featured,
+    status: article.status,
+    tags: article.tags,
+    published_at: article.publishedAt,
+  };
+  const extendedPayload: Record<string, unknown> = {
+    ...basePayload,
+    attachment_file_name: article.attachmentFileName || null,
+    attachment_file_type: article.attachmentFileType || null,
+    attachment_file_size: article.attachmentFileSize || null,
+    attachment_drive_file_id: article.attachmentDriveFileId || null,
+    attachment_view_url: article.attachmentViewUrl || null,
+    attachment_download_url: article.attachmentDownloadUrl || null,
+    attachment_blocks: article.attachmentBlocks || [],
+  };
+
+  let { data, error } = await client.from('articles').insert(extendedPayload).select('id').single();
+  if (error && error.message.toLowerCase().includes('attachment_')) {
+    const fallback = await client.from('articles').insert(basePayload).select('id').single();
+    data = fallback.data;
+    error = fallback.error;
+  }
   if (error) throw error;
   return data ? String(data.id) : null;
 }
@@ -487,12 +535,33 @@ export async function updateArticleInSupabase(
   if (updates.category !== undefined) payload.category = updates.category;
   if (updates.coverImage !== undefined) payload.cover_image_url = updates.coverImage || null;
   if (updates.coverDriveFileId !== undefined) payload.cover_drive_file_id = updates.coverDriveFileId || null;
+  if (updates.authorName !== undefined) payload.author_name = updates.authorName;
+  if (updates.authorRole !== undefined) payload.author_role = updates.authorRole;
   if (updates.paletteTheme !== undefined) payload.palette_theme = updates.paletteTheme;
   if (updates.readTimeMinutes !== undefined) payload.read_time_minutes = updates.readTimeMinutes;
   if (updates.featured !== undefined) payload.featured = updates.featured;
   if (updates.status !== undefined) payload.status = updates.status;
   if (updates.tags !== undefined) payload.tags = updates.tags;
-  const { error } = await client.from('articles').update(payload).eq('id', articleId);
+  if (updates.attachmentFileName !== undefined) payload.attachment_file_name = updates.attachmentFileName || null;
+  if (updates.attachmentFileType !== undefined) payload.attachment_file_type = updates.attachmentFileType || null;
+  if (updates.attachmentFileSize !== undefined) payload.attachment_file_size = updates.attachmentFileSize || null;
+  if (updates.attachmentDriveFileId !== undefined) payload.attachment_drive_file_id = updates.attachmentDriveFileId || null;
+  if (updates.attachmentViewUrl !== undefined) payload.attachment_view_url = updates.attachmentViewUrl || null;
+  if (updates.attachmentDownloadUrl !== undefined) payload.attachment_download_url = updates.attachmentDownloadUrl || null;
+  if (updates.attachmentBlocks !== undefined) payload.attachment_blocks = updates.attachmentBlocks || [];
+
+  let { error } = await client.from('articles').update(payload).eq('id', articleId);
+  if (error && error.message.toLowerCase().includes('attachment_')) {
+    const safePayload = Object.fromEntries(
+      Object.entries(payload).filter(([k]) => !k.startsWith('attachment_'))
+    );
+    if (Object.keys(safePayload).length > 0) {
+      const fallback = await client.from('articles').update(safePayload).eq('id', articleId);
+      error = fallback.error;
+    } else {
+      error = null;
+    }
+  }
   if (error) throw error;
 }
 
@@ -686,23 +755,73 @@ export async function deleteCommentInSupabase(commentId: string): Promise<void> 
 export async function insertEventInSupabase(event: CommunityEvent): Promise<string | null> {
   const client = getSupabaseClient();
   if (!client) return null;
+  const basePayload = {
+    title: event.title,
+    type: event.type,
+    event_date: event.date,
+    event_time: event.time,
+    speaker: event.speaker,
+    platform: event.platform,
+    quota: event.quota,
+    description: event.description,
+    status: event.status,
+  };
   const { data, error } = await client
     .from('events')
     .insert({
-      title: event.title,
-      type: event.type,
-      event_date: event.date,
-      event_time: event.time,
-      speaker: event.speaker,
-      platform: event.platform,
-      quota: event.quota,
-      description: event.description,
-      status: event.status,
+      ...basePayload,
+      flyer_url: event.flyerUrl || null,
+      flyer_drive_file_id: event.flyerDriveFileId || null,
     })
     .select('id')
     .single();
-  if (error) throw error;
+  if (error) {
+    // Graceful fallback if events flyer columns have not been migrated yet
+    const msg = String(error.message || '').toLowerCase();
+    if (msg.includes('flyer_url') || msg.includes('flyer_drive_file_id') || msg.includes('column')) {
+      const retry = await client.from('events').insert(basePayload).select('id').single();
+      if (retry.error) throw retry.error;
+      return retry.data ? String(retry.data.id) : null;
+    }
+    throw error;
+  }
   return data ? String(data.id) : null;
+}
+
+export async function updateEventInSupabase(
+  eventId: string,
+  updates: Partial<CommunityEvent>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isUuid(eventId)) return;
+  const basePayload: Record<string, unknown> = {};
+  if (updates.title !== undefined) basePayload.title = updates.title;
+  if (updates.type !== undefined) basePayload.type = updates.type;
+  if (updates.date !== undefined) basePayload.event_date = updates.date;
+  if (updates.time !== undefined) basePayload.event_time = updates.time;
+  if (updates.speaker !== undefined) basePayload.speaker = updates.speaker;
+  if (updates.platform !== undefined) basePayload.platform = updates.platform;
+  if (updates.quota !== undefined) basePayload.quota = updates.quota;
+  if (updates.description !== undefined) basePayload.description = updates.description;
+  if (updates.status !== undefined) basePayload.status = updates.status;
+
+  const fullPayload: Record<string, unknown> = { ...basePayload };
+  if ('flyerUrl' in updates) fullPayload.flyer_url = updates.flyerUrl || null;
+  if ('flyerDriveFileId' in updates) fullPayload.flyer_drive_file_id = updates.flyerDriveFileId || null;
+
+  if (Object.keys(fullPayload).length === 0) return;
+
+  const { error } = await client.from('events').update(fullPayload).eq('id', eventId);
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    if (msg.includes('flyer_url') || msg.includes('flyer_drive_file_id') || msg.includes('column')) {
+      if (Object.keys(basePayload).length === 0) return;
+      const retry = await client.from('events').update(basePayload).eq('id', eventId);
+      if (retry.error) throw retry.error;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function deleteEventInSupabase(eventId: string): Promise<void> {

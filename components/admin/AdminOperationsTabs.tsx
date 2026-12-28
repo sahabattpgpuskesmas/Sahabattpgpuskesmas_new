@@ -3,9 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
+  FolderOpen,
+  Image as ImageIcon,
   KeyRound,
   Plus,
   QrCode,
@@ -19,17 +24,23 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
-import { EventType, UserProfile } from '@/lib/types';
+import { CommunityEvent, EventType, UserProfile } from '@/lib/types';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
 import { fetchAdminUsersApiStatus } from '@/lib/supabase-service';
+import {
+  DEFAULT_GOOGLE_DRIVE_FOLDER_URL,
+  extractGoogleDriveFileId,
+  resolveDriveAssetImageUrl,
+} from '@/lib/google-drive';
 
 // ============================================================
 // E. MANAJEMEN KOMUNITAS (DISKUSI, KOMENTAR, EVENT)
 // ============================================================
 export function AdminCommunityTab() {
-  const { state, deleteDiscussion, deleteComment, addEvent, deleteEvent, requestConfirm } =
+  const { state, deleteDiscussion, deleteComment, addEvent, updateEvent, deleteEvent, requestConfirm } =
     useAppStore();
 
+  const [editingEvtId, setEditingEvtId] = useState<string | null>(null);
   const [evtTitle, setEvtTitle] = useState('');
   const [evtType, setEvtType] = useState<EventType>('Webinar');
   const [evtDate, setEvtDate] = useState('2027-02-05');
@@ -38,11 +49,63 @@ export function AdminCommunityTab() {
   const [evtPlatform, setEvtPlatform] = useState('Zoom Meeting');
   const [evtQuota, setEvtQuota] = useState('200');
   const [evtDesc, setEvtDesc] = useState('');
+  const [evtFlyerUrl, setEvtFlyerUrl] = useState('');
+  const [evtFlyerDriveInput, setEvtFlyerDriveInput] = useState('');
 
-  const handleAddEvent = (e: React.FormEvent) => {
+  const resetEventForm = () => {
+    setEditingEvtId(null);
+    setEvtTitle('');
+    setEvtType('Webinar');
+    setEvtDate('2027-02-05');
+    setEvtTime('09.00 – 11.30 WIB');
+    setEvtSpeaker('');
+    setEvtPlatform('Zoom Meeting');
+    setEvtQuota('200');
+    setEvtDesc('');
+    setEvtFlyerUrl('');
+    setEvtFlyerDriveInput('');
+  };
+
+  const startEditEvent = (evt: CommunityEvent) => {
+    setEditingEvtId(evt.id);
+    setEvtTitle(evt.title);
+    setEvtType(evt.type);
+    setEvtDate(evt.date);
+    setEvtTime(evt.time);
+    setEvtSpeaker(evt.speaker);
+    setEvtPlatform(evt.platform);
+    setEvtQuota(String(evt.quota));
+    setEvtDesc(evt.description);
+    setEvtFlyerUrl(evt.flyerUrl || '');
+    setEvtFlyerDriveInput(evt.flyerDriveFileId || '');
+  };
+
+  const handleFlyerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setEvtFlyerUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleSubmitEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!evtTitle.trim() || !evtSpeaker.trim()) return;
-    addEvent({
+
+    const trimmedDrive = evtFlyerDriveInput.trim();
+    const flyerDriveFileId = trimmedDrive
+      ? extractGoogleDriveFileId(trimmedDrive) || undefined
+      : undefined;
+    const resolvedFlyerUrl = trimmedDrive
+      ? resolveDriveAssetImageUrl(trimmedDrive) || evtFlyerUrl || undefined
+      : evtFlyerUrl || undefined;
+
+    const payload = {
       title: evtTitle.trim(),
       type: evtType,
       date: evtDate,
@@ -51,21 +114,47 @@ export function AdminCommunityTab() {
       platform: evtPlatform.trim(),
       quota: Math.max(10, Number(evtQuota) || 100),
       description: evtDesc.trim() || 'Kegiatan pengembangan kapasitas Tenaga Pelaksana Gizi.',
-      status: 'upcoming',
-    });
-    setEvtTitle('');
-    setEvtSpeaker('');
-    setEvtDesc('');
+      flyerUrl: resolvedFlyerUrl,
+      flyerDriveFileId,
+    };
+
+    if (editingEvtId) {
+      updateEvent(editingEvtId, payload);
+    } else {
+      addEvent({
+        ...payload,
+        status: 'upcoming',
+      });
+    }
+    resetEventForm();
   };
+
+  const previewFlyerSrc = evtFlyerDriveInput.trim()
+    ? resolveDriveAssetImageUrl(evtFlyerDriveInput) || evtFlyerUrl
+    : evtFlyerUrl;
 
   return (
     <div className="space-y-6">
-      {/* Add Event */}
+      {/* Add / Edit Event */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="font-display text-base font-bold text-slate-900">
-          Tambah Event, Webinar & Pelatihan Komunitas
-        </h2>
-        <form onSubmit={handleAddEvent} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-base font-bold text-slate-900">
+            {editingEvtId
+              ? 'Edit Event & Unggah Flyer Kegiatan'
+              : 'Tambah Event, Webinar & Pelatihan Komunitas'}
+          </h2>
+          {editingEvtId && (
+            <button
+              type="button"
+              onClick={resetEventForm}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              <X className="h-3.5 w-3.5" />
+              Batal Edit
+            </button>
+          )}
+        </div>
+        <form onSubmit={handleSubmitEvent} className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <label className="block text-xs font-semibold text-slate-700">Judul Kegiatan</label>
             <input
@@ -142,12 +231,95 @@ export function AdminCommunityTab() {
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
             />
           </div>
+
+          {/* Upload Flyer / Infografis Kegiatan */}
+          <div className="md:col-span-2 rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-bold text-teal-950">
+                  <ImageIcon className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  <span>Upload Flyer / Infografis Kegiatan</span>
+                </p>
+                <p className="mt-0.5 text-[11px] text-teal-800">
+                  Flyer akan tampil bersama keterangan singkat pada halaman Event & Pelatihan Komunitas.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors shrink-0">
+                <Upload className="h-3.5 w-3.5" />
+                <span>{evtFlyerUrl ? 'Ganti Flyer' : 'Pilih Gambar Flyer'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFlyerUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {previewFlyerSrc && (
+              <div className="flex flex-wrap items-start gap-3 rounded-xl border border-teal-200 bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewFlyerSrc}
+                  alt="Pratinjau flyer kegiatan"
+                  className="h-28 w-auto max-w-[180px] rounded-lg border border-slate-200 object-contain bg-slate-50"
+                  referrerPolicy="no-referrer"
+                />
+                <div className="flex-1 min-w-[180px] space-y-1.5">
+                  <p className="text-xs font-bold text-slate-900">Flyer kegiatan siap ditampilkan</p>
+                  <p className="text-[11px] text-slate-500">
+                    Pengunjung dapat mengklik flyer untuk memperbesar dan membaca informasi lengkapnya.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEvtFlyerUrl('');
+                      setEvtFlyerDriveInput('');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <X className="h-3 w-3" />
+                    Hapus Flyer
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-[11px] font-semibold text-teal-950">
+                  Atau Link Gambar Flyer Google Drive (Opsional)
+                </label>
+                <a
+                  href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  <FolderOpen className="h-3 w-3" />
+                  Folder Aset Drive
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+              <input
+                type="text"
+                value={evtFlyerDriveInput}
+                onChange={(e) => setEvtFlyerDriveInput(e.target.value)}
+                placeholder="Tempel link gambar Google Drive atau File ID"
+                className="mt-1 w-full rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs sm:text-sm focus:border-teal-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">Deskripsi Singkat</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Kata-kata / Deskripsi Singkat Kegiatan
+            </label>
             <textarea
-              rows={2}
+              rows={3}
               value={evtDesc}
               onChange={(e) => setEvtDesc(e.target.value)}
+              placeholder="Tuliskan ajakan, poin penting, atau keterangan singkat yang mendampingi flyer kegiatan..."
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
             />
           </div>
@@ -156,8 +328,8 @@ export function AdminCommunityTab() {
               type="submit"
               className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700"
             >
-              <Plus className="h-4 w-4" />
-              Publikasikan Kegiatan
+              {editingEvtId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              <span>{editingEvtId ? 'Simpan Perubahan Kegiatan' : 'Publikasikan Kegiatan'}</span>
             </button>
           </div>
         </form>
@@ -171,31 +343,63 @@ export function AdminCommunityTab() {
           </h3>
         </div>
         <div className="divide-y divide-slate-100">
-          {state.events.map((evt) => (
-            <div key={evt.id} className="flex items-center justify-between gap-3 px-6 py-3.5">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">{evt.title}</p>
-                <p className="text-xs text-slate-500">
-                  {evt.type} · {formatDateID(evt.date)} · {evt.registeredUserIds.length} pendaftar akun
-                </p>
+          {state.events.map((evt) => {
+            const thumb = evt.flyerDriveFileId
+              ? resolveDriveAssetImageUrl(evt.flyerDriveFileId) || evt.flyerUrl
+              : evt.flyerUrl;
+            return (
+              <div key={evt.id} className="flex items-center justify-between gap-3 px-6 py-3.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  {thumb ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={thumb}
+                      alt={`Flyer ${evt.title}`}
+                      className="h-12 w-10 shrink-0 rounded-lg border border-slate-200 object-cover bg-slate-50"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400">
+                      <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">{evt.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {evt.type} · {formatDateID(evt.date)} · {evt.registeredUserIds.length} pendaftar akun
+                      {thumb ? ' · Flyer terpasang' : ' · Belum ada flyer'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditEvent(evt)}
+                    className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700"
+                    aria-label={`Edit ${evt.title}`}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestConfirm({
+                        title: 'Hapus Agenda Kegiatan?',
+                        description: `Kegiatan "${evt.title}" akan dihapus dari kalender komunitas.`,
+                        confirmLabel: 'Hapus',
+                        danger: true,
+                        onConfirm: () => deleteEvent(evt.id),
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                    aria-label={`Hapus ${evt.title}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  requestConfirm({
-                    title: 'Hapus Agenda Kegiatan?',
-                    description: `Kegiatan "${evt.title}" akan dihapus dari kalender komunitas.`,
-                    confirmLabel: 'Hapus',
-                    danger: true,
-                    onConfirm: () => deleteEvent(evt.id),
-                  })
-                }
-                className="rounded-lg border border-slate-200 p-1.5 text-rose-600 hover:bg-rose-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

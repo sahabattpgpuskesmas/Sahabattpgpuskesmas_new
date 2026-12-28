@@ -17,7 +17,7 @@ import { useAppStore } from '@/components/AppStoreProvider';
 import { MediaPosterArtwork } from '@/components/VisualArtwork';
 import { YouTubeSection } from '@/components/YouTubeSection';
 import { EducationalMedia, EducationTopic, MediaCategory } from '@/lib/types';
-import { downloadEducationalMedia, formatDateID } from '@/lib/download-helper';
+import { formatDateID } from '@/lib/download-helper';
 import { buildDrivePreviewUrl, buildDriveViewUrl } from '@/lib/google-drive';
 
 const MEDIA_CATEGORIES: MediaCategory[] = [
@@ -40,14 +40,19 @@ const EDUCATION_TOPICS: EducationTopic[] = [
 ];
 
 function MediaEdukasiContent() {
-  const { state, incrementMediaDownload, notify } = useAppStore();
+  const { state, requestMediaDownload } = useAppStore();
   const searchParams = useSearchParams();
   const qParam = searchParams.get('q') || '';
   const catParam = searchParams.get('cat') as MediaCategory | null;
 
+  const mediaCategories = useMemo(() => {
+    const active = state.mediaCategories.filter((c) => c.active).map((c) => c.name);
+    return active.length > 0 ? active : MEDIA_CATEGORIES;
+  }, [state.mediaCategories]);
+
   const [query, setQuery] = useState(qParam);
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | MediaCategory>(
-    catParam && MEDIA_CATEGORIES.includes(catParam) ? catParam : 'ALL'
+    catParam ? catParam : 'ALL'
   );
   const [selectedTopic, setSelectedTopic] = useState<'ALL' | EducationTopic>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'popular'>('newest');
@@ -83,13 +88,7 @@ function MediaEdukasiContent() {
   }, [publishedMedia, query, selectedCategory, selectedTopic, sortBy]);
 
   const handleDownload = (media: EducationalMedia) => {
-    downloadEducationalMedia(media);
-    incrementMediaDownload(media.id);
-    notify({
-      type: 'success',
-      title: 'Media edukasi berhasil diunduh',
-      description: `${media.title} (${media.fileFormat})`,
-    });
+    requestMediaDownload(media);
   };
 
   return (
@@ -169,7 +168,7 @@ function MediaEdukasiContent() {
                 <span>Semua Media</span>
                 <span className="text-xs text-slate-400 tabular-nums">{publishedMedia.length}</span>
               </button>
-              {MEDIA_CATEGORIES.map((cat) => {
+              {mediaCategories.map((cat) => {
                 const count = publishedMedia.filter((m) => m.mediaCategory === cat).length;
                 return (
                   <button

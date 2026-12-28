@@ -38,9 +38,14 @@ function ProdukPageContent() {
   const qParam = searchParams.get('q') || '';
   const catParam = searchParams.get('cat') as ProductCategory | null;
 
+  const productCategories = useMemo(() => {
+    const active = state.productCategories.filter((c) => c.active).map((c) => c.name);
+    return active.length > 0 ? active : PRODUCT_CATEGORIES;
+  }, [state.productCategories]);
+
   const [query, setQuery] = useState(qParam);
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | ProductCategory>(
-    catParam && PRODUCT_CATEGORIES.includes(catParam) ? catParam : 'ALL'
+    catParam ? catParam : 'ALL'
   );
   const [selectedSource, setSelectedSource] = useState<PurchaseSource>('ALL');
   const [priceRange, setPriceRange] = useState<PriceRange>('ALL');
@@ -147,7 +152,7 @@ function ProdukPageContent() {
           >
             Semua Produk
           </button>
-          {PRODUCT_CATEGORIES.map((cat) => (
+          {productCategories.map((cat) => (
             <button
               key={cat}
               type="button"

@@ -22,9 +22,14 @@ function ArtikelPageContent() {
   const searchParams = useSearchParams();
   const catParam = searchParams.get('cat') as ArticleCategory | null;
 
+  const categories = useMemo(() => {
+    const active = state.articleCategories.filter((c) => c.active).map((c) => c.name);
+    return ['Semua Artikel', ...(active.length > 0 ? active : CATEGORIES.slice(1))];
+  }, [state.articleCategories]);
+
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Semua Artikel' | ArticleCategory>(
-    catParam && CATEGORIES.includes(catParam) ? catParam : 'Semua Artikel'
+    catParam ? catParam : 'Semua Artikel'
   );
 
   const publishedArticles = useMemo(
@@ -103,7 +108,7 @@ function ArtikelPageContent() {
 
         {/* Category Filter Tabs */}
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -240,8 +245,16 @@ function ArtikelPageContent() {
                 </Link>
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <div>
-                    <div className="flex items-center gap-2 text-xs font-semibold text-teal-700">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-teal-700">
                       <span>{article.category}</span>
+                      {article.attachmentFileType && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                            {article.attachmentFileType}
+                          </span>
+                        </>
+                      )}
                       <span aria-hidden="true" className="text-slate-300">·</span>
                       <span className="font-normal text-slate-500">{article.readTimeMinutes} menit baca</span>
                     </div>

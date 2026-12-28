@@ -7,7 +7,9 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   FolderOpen,
+  Loader2,
   Plus,
   Trash2,
   Upload,
@@ -17,6 +19,7 @@ import { useAppStore } from '@/components/AppStoreProvider';
 import { DocumentFormatBadge } from '@/components/VisualArtwork';
 import {
   ArticleCategory,
+  ArticleDocumentBlock,
   DocumentType,
   EducationTopic,
   FileFormat,
@@ -28,6 +31,7 @@ import {
   ProgramCategory,
 } from '@/lib/types';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
+import { parseArticleDocumentFile } from '@/lib/article-doc-parser';
 import {
   DEFAULT_GOOGLE_DRIVE_FOLDER_URL,
   extractGoogleDriveFileId,
@@ -507,13 +511,18 @@ export function AdminDocumentsTab() {
 // ============================================================
 // B. MANAJEMEN ARTIKEL
 // ============================================================
-export function AdminArticlesTab() {
-  const { state, currentUser, addArticle, updateArticle, deleteArticle, requestConfirm, isAdmin } =
+export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }) {
+  const { state, currentUser, addArticle, updateArticle, deleteArticle, requestConfirm, isAdmin, notify } =
     useAppStore();
+
+  const activeArticleCats = state.articleCategories.filter((c) => c.active).map((c) => c.name);
+  const defaultArticleCat = activeArticleCats[0] || ARTICLE_CATS[0];
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<ArticleCategory>('Inovasi');
+  const [authorName, setAuthorName] = useState(currentUser?.name || '');
+  const [authorRole, setAuthorRole] = useState(currentUser?.puskesmas || '');
+  const [category, setCategory] = useState<ArticleCategory>(defaultArticleCat);
   const [excerpt, setExcerpt] = useState('');
   const [contentText, setContentText] = useState('');
   const [coverImage, setCoverImage] = useState('');
@@ -521,21 +530,52 @@ export function AdminArticlesTab() {
   const [status, setStatus] = useState<'published' | 'draft'>('published');
   const [featured, setFeatured] = useState(false);
 
+  // Attachment / Upload Dokumen Artikel
+  const [parsingDoc, setParsingDoc] = useState(false);
+  const [attachmentFileName, setAttachmentFileName] = useState('');
+  const [attachmentFileType, setAttachmentFileType] = useState<
+    NutritionArticle['attachmentFileType'] | undefined
+  >(undefined);
+  const [attachmentFileSize, setAttachmentFileSize] = useState('');
+  const [attachmentDataUrl, setAttachmentDataUrl] = useState('');
+  const [attachmentDriveInput, setAttachmentDriveInput] = useState('');
+  const [attachmentBlocks, setAttachmentBlocks] = useState<ArticleDocumentBlock[] | undefined>(
+    undefined
+  );
+  const [attachmentNote, setAttachmentNote] = useState('');
+  const [attachmentWarning, setAttachmentWarning] = useState('');
+
+  const clearAttachment = () => {
+    setAttachmentFileName('');
+    setAttachmentFileType(undefined);
+    setAttachmentFileSize('');
+    setAttachmentDataUrl('');
+    setAttachmentDriveInput('');
+    setAttachmentBlocks(undefined);
+    setAttachmentNote('');
+    setAttachmentWarning('');
+  };
+
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
-    setCategory('Inovasi');
+    setAuthorName(currentUser?.name || '');
+    setAuthorRole(currentUser?.puskesmas || '');
+    setCategory(defaultArticleCat);
     setExcerpt('');
     setContentText('');
     setCoverImage('');
     setCoverDriveInput('');
     setStatus('published');
     setFeatured(false);
+    clearAttachment();
   };
 
   const startEdit = (art: NutritionArticle) => {
     setEditingId(art.id);
     setTitle(art.title);
+    setAuthorName(art.authorName || '');
+    setAuthorRole(art.authorRole || '');
     setCategory(art.category);
     setExcerpt(art.excerpt);
     setContentText(art.content.join('\n\n'));
@@ -543,6 +583,18 @@ export function AdminArticlesTab() {
     setCoverDriveInput(art.coverDriveFileId || '');
     setStatus(art.status);
     setFeatured(art.featured);
+    setAttachmentFileName(art.attachmentFileName || '');
+    setAttachmentFileType(art.attachmentFileType);
+    setAttachmentFileSize(art.attachmentFileSize || '');
+    setAttachmentDataUrl(art.attachmentDataUrl || '');
+    setAttachmentDriveInput(art.attachmentViewUrl || art.attachmentDriveFileId || '');
+    setAttachmentBlocks(art.attachmentBlocks);
+    setAttachmentNote(
+      art.attachmentFileName
+        ? `Dokumen terlampir: ${art.attachmentFileName}${art.attachmentFileSize ? ` (${art.attachmentFileSize})` : ''}`
+        : ''
+    );
+    setAttachmentWarning('');
   };
 
   const handleThumbUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -551,13 +603,88 @@ export function AdminArticlesTab() {
     readFileAsDataUrl(file, (url) => setCoverImage(url));
   };
 
+  const handleArticleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParsingDoc(true);
+    setAttachmentWarning('');
+    try {
+      const parsed = await parseArticleDocumentFile(file);
+      setAttachmentFileName(parsed.fileName);
+      setAttachmentFileType(parsed.fileType);
+      setAttachmentFileSize(parsed.fileSize);
+      setAttachmentDataUrl(parsed.dataUrl || '');
+      setAttachmentBlocks(parsed.blocks.length > 0 ? parsed.blocks : undefined);
+      setAttachmentNote(parsed.summaryNote);
+      setAttachmentWarning(parsed.warning || '');
+
+      if (!title.trim()) {
+        const baseName = parsed.fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        if (baseName) setTitle(baseName);
+      }
+      if (!contentText.trim() && parsed.plainParagraphs.length > 0) {
+        setContentText(parsed.plainParagraphs.join('\n\n'));
+      }
+      if (!excerpt.trim() && parsed.plainParagraphs.length > 0) {
+        const first = parsed.plainParagraphs[0];
+        setExcerpt(first.length > 200 ? `${first.slice(0, 197)}...` : first);
+      }
+      notify({
+        type: 'success',
+        title: 'Dokumen artikel berhasil dibaca!',
+        description: parsed.summaryNote,
+      });
+    } catch (err) {
+      notify({
+        type: 'error',
+        title: 'Gagal membaca dokumen artikel',
+        description: err instanceof Error ? err.message : 'Pastikan format file PDF, DOCX, DOC, TXT, atau MD.',
+      });
+    } finally {
+      setParsingDoc(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !excerpt.trim() || !contentText.trim()) return;
+    const hasDoc = Boolean(
+      attachmentFileName ||
+        (attachmentBlocks && attachmentBlocks.length > 0) ||
+        attachmentDataUrl ||
+        attachmentDriveInput.trim()
+    );
+
+    if (!title.trim()) return;
+    if (!authorName.trim()) {
+      notify({
+        type: 'error',
+        title: 'Penulis / Pelaksana Kegiatan wajib diisi',
+      });
+      return;
+    }
+    if (!hasDoc && !contentText.trim()) {
+      notify({
+        type: 'error',
+        title: 'Isi konten artikel atau unggah dokumen terlebih dahulu',
+      });
+      return;
+    }
+
     const paragraphs = contentText
       .split(/\n+/)
       .map((p) => p.trim())
       .filter(Boolean);
+    const trimmedExcerpt =
+      excerpt.trim() ||
+      (paragraphs[0]
+        ? paragraphs[0].length > 200
+          ? `${paragraphs[0].slice(0, 197)}...`
+          : paragraphs[0]
+        : attachmentFileName
+          ? `Dokumen artikel terlampir: ${attachmentFileName}`
+          : title.trim());
+
     const slug = title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -570,44 +697,58 @@ export function AdminArticlesTab() {
       ? resolveDriveAssetImageUrl(coverDriveInput) || coverImage || undefined
       : coverImage || undefined;
 
+    const trimmedDocDrive = attachmentDriveInput.trim();
+    const docDriveLinks = trimmedDocDrive ? normalizeDriveAssetLinks(trimmedDocDrive) : null;
+    const resolvedAttachmentType =
+      attachmentFileType || (docDriveLinks?.fileId ? 'DRIVE' : undefined);
+
+    const payload = {
+      title: title.trim(),
+      category,
+      excerpt: trimmedExcerpt,
+      content: paragraphs,
+      coverImage: resolvedCover,
+      coverDriveFileId,
+      authorName: authorName.trim(),
+      authorRole: authorRole.trim() || currentUser?.puskesmas || 'Pelaksana Kegiatan Gizi',
+      status,
+      featured,
+      attachmentFileName: attachmentFileName || (docDriveLinks?.fileId ? `${title.trim()} (Google Drive)` : undefined),
+      attachmentFileType: resolvedAttachmentType,
+      attachmentFileSize: attachmentFileSize || undefined,
+      attachmentDataUrl: attachmentDataUrl || undefined,
+      attachmentDriveFileId: docDriveLinks?.fileId || undefined,
+      attachmentViewUrl: docDriveLinks?.viewUrl || undefined,
+      attachmentDownloadUrl: docDriveLinks?.downloadUrl || undefined,
+      attachmentBlocks: attachmentBlocks && attachmentBlocks.length > 0 ? attachmentBlocks : undefined,
+    };
+
+    const wordCount = (paragraphs.join(' ') || trimmedExcerpt).split(/\s+/).filter(Boolean).length;
+
     if (editingId) {
-      updateArticle(editingId, {
-        title: title.trim(),
-        category,
-        excerpt: excerpt.trim(),
-        content: paragraphs,
-        coverImage: resolvedCover,
-        coverDriveFileId,
-        status,
-        featured,
-      });
+      updateArticle(editingId, payload);
     } else {
       addArticle({
-        slug: `${slug}-${Date.now().toString().slice(-4)}`,
-        title: title.trim(),
-        excerpt: excerpt.trim(),
-        content: paragraphs,
-        category,
-        coverImage: resolvedCover,
-        coverDriveFileId,
+        ...payload,
+        slug: `${slug || 'artikel'}-${Date.now().toString().slice(-4)}`,
         paletteTheme: 'teal',
-        authorName: currentUser?.name || 'Redaksi Sahabat TPG',
-        authorRole: currentUser?.puskesmas || 'Tim Editor Gizi Puskesmas',
-        readTimeMinutes: Math.max(2, Math.ceil(contentText.split(/\s+/).length / 160)),
-        featured,
-        status,
+        readTimeMinutes: Math.max(2, Math.ceil(wordCount / 160)),
         tags: [category, 'Gizi Puskesmas'],
       });
     }
     resetForm();
   };
 
+  const categoryChoices = activeArticleCats.includes(category)
+    ? activeArticleCats
+    : [...activeArticleCats, category].filter(Boolean);
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-base font-bold text-slate-900">
-            {editingId ? 'Edit Artikel Gizi' : 'Tulis Artikel & Insight Baru'}
+            {editingId ? 'Edit Artikel Gizi' : 'Tulis atau Unggah Dokumen Artikel Baru'}
           </h2>
           {editingId && (
             <button
@@ -633,14 +774,52 @@ export function AdminArticlesTab() {
             />
           </div>
 
+          {/* Penulis / Pelaksana Kegiatan tepat di bawah Judul */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Kategori Artikel</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Penulis / Pelaksana Kegiatan <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={authorName}
+              onChange={(e) => setAuthorName(e.target.value)}
+              placeholder="Contoh: Ilham Rusting, S.Gz., S.H. / Tim Gizi Puskesmas"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Instansi / Puskesmas / Peran (Opsional)
+            </label>
+            <input
+              type="text"
+              value={authorRole}
+              onChange={(e) => setAuthorRole(e.target.value)}
+              placeholder="Contoh: TPG Puskesmas / Pelaksana Kegiatan PMT"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">Kategori Artikel</label>
+              {onOpenMaster && isAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenMaster}
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  Kelola Kategori
+                </button>
+              )}
+            </div>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as ArticleCategory)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             >
-              {ARTICLE_CATS.map((cat) => (
+              {categoryChoices.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -657,10 +836,85 @@ export function AdminArticlesTab() {
             </label>
           </div>
 
+          {/* Upload Dokumen Artikel */}
+          <div className="md:col-span-2 rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-teal-950">
+                  Upload Dokumen Artikel (Opsional — PDF, Word .docx, .doc, .txt, .md)
+                </p>
+                <p className="text-[11px] text-teal-800">
+                  Kirim langsung file dokumen artikel Anda. Tampilan halaman artikel akan otomatis menyesuaikan format dokumen (PDF tampil penuh, Word/Markdown mempertahankan judul, tebal/miring, daftar, tabel, dan gambar).
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors shrink-0">
+                {parsingDoc ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span>{parsingDoc ? 'Membaca Dokumen...' : 'Pilih Dokumen Artikel'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+                  onChange={handleArticleDocUpload}
+                  className="hidden"
+                  disabled={parsingDoc}
+                />
+              </label>
+            </div>
+
+            {attachmentFileName && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-white px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="h-4 w-4 shrink-0 text-teal-700" />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900">
+                      {attachmentFileName}{' '}
+                      {attachmentFileType && (
+                        <span className="ml-1 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                          {attachmentFileType}
+                        </span>
+                      )}
+                    </p>
+                    {attachmentNote && <p className="text-[11px] text-slate-600">{attachmentNote}</p>}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearAttachment}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  <X className="h-3 w-3" />
+                  Hapus Dokumen
+                </button>
+              </div>
+            )}
+
+            {attachmentWarning && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900 border border-amber-200">
+                {attachmentWarning}
+              </p>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-semibold text-teal-950">
+                Atau Link Dokumen Google Drive (disarankan untuk file &gt; 3,5 MB)
+              </label>
+              <input
+                type="text"
+                value={attachmentDriveInput}
+                onChange={(e) => setAttachmentDriveInput(e.target.value)}
+                placeholder="Tempel link berbagi Google Drive PDF/Word/Docs (izin: Anyone with the link can view)"
+                className="mt-1 w-full rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs sm:text-sm focus:border-teal-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
           <div className="md:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block text-xs font-semibold text-slate-700">
-                Atau Link Gambar Google Drive (Opsional)
+                Atau Link Gambar Thumbnail Google Drive (Opsional)
               </label>
               <a
                 href={DEFAULT_GOOGLE_DRIVE_FOLDER_URL}
@@ -683,28 +937,34 @@ export function AdminArticlesTab() {
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">Ringkasan Artikel</label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Ringkasan Artikel{' '}
+              <span className="font-normal text-slate-400">
+                (opsional bila sudah mengunggah dokumen)
+              </span>
+            </label>
             <textarea
               rows={2}
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
               placeholder="Ringkasan singkat 1–2 kalimat yang tampil pada kartu artikel..."
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
-              required
             />
           </div>
 
           <div className="md:col-span-2">
             <label className="block text-xs font-semibold text-slate-700">
-              Konten Lengkap (pisahkan paragraf dengan Enter)
+              Konten Lengkap (pisahkan paragraf dengan Enter){' '}
+              <span className="font-normal text-slate-400">
+                — otomatis terisi saat unggah Word/TXT/MD atau boleh kosong bila memakai lampiran PDF/Drive
+              </span>
             </label>
             <textarea
               rows={5}
               value={contentText}
               onChange={(e) => setContentText(e.target.value)}
-              placeholder="Tulis isi artikel secara lengkap dan mudah dipahami..."
+              placeholder="Tulis isi artikel secara lengkap atau unggah dokumen artikel di atas..."
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
-              required
             />
           </div>
 
@@ -763,8 +1023,13 @@ export function AdminArticlesTab() {
                 <tr key={art.id} className="hover:bg-slate-50/60">
                   <td className="px-5 py-3.5">
                     <p className="font-semibold text-slate-900 line-clamp-1">{art.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {art.authorName} · {formatDateID(art.publishedAt)}
+                    <p className="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">
+                      <span>{art.authorName} · {formatDateID(art.publishedAt)}</span>
+                      {art.attachmentFileType && (
+                        <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                          {art.attachmentFileType}
+                        </span>
+                      )}
                     </p>
                   </td>
                   <td className="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
@@ -833,19 +1098,26 @@ export function AdminArticlesTab() {
 // ============================================================
 // C. MANAJEMEN MEDIA EDUKASI
 // ============================================================
-export function AdminMediaTab() {
+export function AdminMediaTab({ onOpenMaster }: { onOpenMaster?: () => void }) {
   const { state, addMedia, updateMedia, deleteMedia, requestConfirm, isAdmin } = useAppStore();
+
+  const activeMediaCats = state.mediaCategories.filter((c) => c.active).map((c) => c.name);
+  const defaultMediaCat = activeMediaCats[0] || MEDIA_CATS[0];
 
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
-  const [mediaCategory, setMediaCategory] = useState<MediaCategory>('Poster');
+  const [mediaCategory, setMediaCategory] = useState<MediaCategory>(defaultMediaCat);
   const [topic, setTopic] = useState<EducationTopic>('Gizi Seimbang');
   const [fileFormat, setFileFormat] = useState<'PNG' | 'PDF' | 'PPTX' | 'MP4'>('PNG');
   const [fileSize, setFileSize] = useState('2,4 MB');
   const [imageUrl, setImageUrl] = useState('');
   const [driveUrlInput, setDriveUrlInput] = useState('');
   const [highlightsText, setHighlightsText] = useState('');
+
+  const mediaCatChoices = activeMediaCats.includes(mediaCategory)
+    ? activeMediaCats
+    : [...activeMediaCats, mediaCategory].filter(Boolean);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -923,13 +1195,24 @@ export function AdminMediaTab() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Kategori Media</label>
+              <div className="flex items-center justify-between gap-1">
+                <label className="block text-xs font-semibold text-slate-700">Kategori Media</label>
+                {onOpenMaster && isAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenMaster}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                  >
+                    Kelola
+                  </button>
+                )}
+              </div>
               <select
                 value={mediaCategory}
                 onChange={(e) => setMediaCategory(e.target.value as MediaCategory)}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
               >
-                {MEDIA_CATS.map((c) => (
+                {mediaCatChoices.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -1086,12 +1369,15 @@ export function AdminMediaTab() {
 // ============================================================
 // D. MANAJEMEN PRODUK & TAUTAN PEMBELIAN
 // ============================================================
-export function AdminProductsTab() {
-  const { state, addProduct, updateProduct, deleteProduct, requestConfirm } = useAppStore();
+export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }) {
+  const { state, addProduct, updateProduct, deleteProduct, requestConfirm, isAdmin } = useAppStore();
+
+  const activeProductCats = state.productCategories.filter((c) => c.active).map((c) => c.name);
+  const defaultProductCat = activeProductCats[0] || PRODUCT_CATS[0];
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<ProductCategory>('Alat Peraga');
+  const [category, setCategory] = useState<ProductCategory>(defaultProductCat);
   const [price, setPrice] = useState('50000');
   const [description, setDescription] = useState('');
   const [shopeeUrl, setShopeeUrl] = useState('');
@@ -1100,10 +1386,14 @@ export function AdminProductsTab() {
   const [imageUrl, setImageUrl] = useState('');
   const [imageDriveInput, setImageDriveInput] = useState('');
 
+  const productCatChoices = activeProductCats.includes(category)
+    ? activeProductCats
+    : [...activeProductCats, category].filter(Boolean);
+
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
-    setCategory('Alat Peraga');
+    setCategory(defaultProductCat);
     setPrice('50000');
     setDescription('');
     setShopeeUrl('');
@@ -1203,13 +1493,24 @@ export function AdminProductsTab() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Kategori</label>
+              <div className="flex items-center justify-between gap-1">
+                <label className="block text-xs font-semibold text-slate-700">Kategori</label>
+                {onOpenMaster && isAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenMaster}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                  >
+                    Kelola
+                  </button>
+                )}
+              </div>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ProductCategory)}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
               >
-                {PRODUCT_CATS.map((c) => (
+                {productCatChoices.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

@@ -50,11 +50,23 @@ export interface NutritionDocument {
   }[];
 }
 
-export type ArticleCategory =
-  | 'Kegiatan'
-  | 'Inovasi'
-  | 'Tips & Edukasi'
-  | 'Kisah Inspiratif';
+export type ArticleCategory = string;
+
+export interface ArticleInlineRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  href?: string;
+}
+
+export type ArticleDocumentBlock =
+  | { type: 'heading'; level: 1 | 2 | 3 | 4; runs: ArticleInlineRun[] }
+  | { type: 'paragraph'; runs: ArticleInlineRun[] }
+  | { type: 'blockquote'; runs: ArticleInlineRun[] }
+  | { type: 'list'; ordered: boolean; items: ArticleInlineRun[][] }
+  | { type: 'table'; rows: { isHeader?: boolean; cells: ArticleInlineRun[][] }[] }
+  | { type: 'image'; src: string; alt?: string };
 
 export interface NutritionArticle {
   id: string;
@@ -74,15 +86,17 @@ export interface NutritionArticle {
   featured: boolean;
   status: 'published' | 'draft';
   tags: string[];
+  attachmentFileName?: string;
+  attachmentFileType?: 'PDF' | 'DOCX' | 'DOC' | 'TXT' | 'MD' | 'DRIVE';
+  attachmentFileSize?: string;
+  attachmentDataUrl?: string;
+  attachmentDriveFileId?: string;
+  attachmentViewUrl?: string;
+  attachmentDownloadUrl?: string;
+  attachmentBlocks?: ArticleDocumentBlock[];
 }
 
-export type MediaCategory =
-  | 'Poster'
-  | 'Leaflet'
-  | 'Infografis'
-  | 'Presentasi PPT'
-  | 'Video Edukasi'
-  | 'Materi Konseling';
+export type MediaCategory = string;
 
 export type EducationTopic =
   | 'Gizi Seimbang'
@@ -114,14 +128,7 @@ export interface EducationalMedia {
   published: boolean;
 }
 
-export type ProductCategory =
-  | 'Buku Edukasi'
-  | 'Flashcard'
-  | 'Poster Cetak'
-  | 'Leaflet Cetak'
-  | 'Alat Peraga'
-  | 'Paket Edukasi'
-  | 'E-Katalog';
+export type ProductCategory = string;
 
 export interface NutritionProduct {
   id: string;
@@ -190,6 +197,8 @@ export interface CommunityEvent {
   quota: number;
   registeredUserIds: string[];
   description: string;
+  flyerUrl?: string;
+  flyerDriveFileId?: string;
   status: 'upcoming' | 'completed';
 }
 
@@ -255,6 +264,9 @@ export interface PortalState {
   currentUserId: string | null;
   programCategories: MasterItem[];
   documentTypes: MasterItem[];
+  mediaCategories: MasterItem[];
+  productCategories: MasterItem[];
+  articleCategories: MasterItem[];
   documents: NutritionDocument[];
   articles: NutritionArticle[];
   educationalMedia: EducationalMedia[];

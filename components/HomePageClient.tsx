@@ -27,10 +27,7 @@ import {
   MediaPosterArtwork,
   SafePortalImage,
 } from './VisualArtwork';
-import {
-  downloadEducationalMedia,
-  formatDateID,
-} from '@/lib/download-helper';
+import { formatDateID } from '@/lib/download-helper';
 
 const POPULAR_SEARCHES = ['SOP Gizi', 'Stunting', 'PMT', 'MPASI', 'Formulir'];
 
@@ -90,8 +87,7 @@ export function HomePageClient() {
     state,
     openGlobalSearch,
     requestDocumentDownload,
-    incrementMediaDownload,
-    notify,
+    requestMediaDownload,
   } = useAppStore();
   const [heroQuery, setHeroQuery] = useState('');
 
@@ -427,15 +423,7 @@ export function HomePageClient() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      downloadEducationalMedia(media);
-                      incrementMediaDownload(media.id);
-                      notify({
-                        type: 'success',
-                        title: 'Media edukasi diunduh',
-                        description: media.title,
-                      });
-                    }}
+                    onClick={() => requestMediaDownload(media)}
                     className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-600 hover:text-white transition-colors"
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />

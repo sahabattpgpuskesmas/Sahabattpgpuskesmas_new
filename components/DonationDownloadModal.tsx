@@ -5,16 +5,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   CheckCircle2,
-  Copy,
   Download,
   Heart,
-  Landmark,
   MessageCircle,
   X,
 } from 'lucide-react';
 import { useAppStore } from './AppStoreProvider';
 import {
-  OFFICIAL_BANK_INFO,
   buildWhatsAppUrl,
   resolveQrisPosterUrl,
 } from '@/lib/brand';
@@ -22,14 +19,35 @@ import {
 export function DonationDownloadModal() {
   const {
     pendingDownloadDoc,
+    pendingDownloadMedia,
     closeDownloadModal,
     confirmFreeDocumentDownload,
+    confirmFreeMediaDownload,
     state,
-    notify,
   } = useAppStore();
 
+  const activeItem = pendingDownloadDoc
+    ? {
+        kind: 'dokumen' as const,
+        title: pendingDownloadDoc.title,
+        fileFormat: pendingDownloadDoc.fileFormat,
+        fileSize: pendingDownloadDoc.fileSize,
+        onConfirm: confirmFreeDocumentDownload,
+      }
+    : pendingDownloadMedia
+      ? {
+          kind: 'media edukasi' as const,
+          title: pendingDownloadMedia.title,
+          fileFormat: pendingDownloadMedia.fileFormat,
+          fileSize: pendingDownloadMedia.fileSize,
+          onConfirm: confirmFreeMediaDownload,
+        }
+      : null;
+
+  const isOpen = Boolean(pendingDownloadDoc || pendingDownloadMedia);
+
   useEffect(() => {
-    if (!pendingDownloadDoc) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeDownloadModal();
@@ -37,36 +55,14 @@ export function DonationDownloadModal() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingDownloadDoc, closeDownloadModal]);
+  }, [isOpen, closeDownloadModal]);
 
-  if (!pendingDownloadDoc) return null;
+  if (!activeItem) return null;
 
   const posterSrc = resolveQrisPosterUrl(state.settings.qrisImageUrl);
-  const bankName = state.settings.bankName?.trim() || OFFICIAL_BANK_INFO.bankName;
-  const accountNumber =
-    state.settings.accountNumber?.trim() || OFFICIAL_BANK_INFO.accountNumber;
-  const accountHolder =
-    state.settings.accountHolder?.trim() || OFFICIAL_BANK_INFO.accountHolder;
-
-  const handleCopyAccount = async () => {
-    try {
-      await navigator.clipboard.writeText(accountNumber);
-      notify({
-        type: 'success',
-        title: 'Nomor rekening berhasil disalin!',
-        description: `${bankName} — ${accountNumber} a.n. ${accountHolder}`,
-      });
-    } catch {
-      notify({
-        type: 'info',
-        title: `${bankName}: ${accountNumber}`,
-        description: `Atas nama ${accountHolder}`,
-      });
-    }
-  };
 
   const waUrl = buildWhatsAppUrl(
-    `Assalamu'alaikum Admin Sahabat Tenaga Pelaksana Gizi Puskesmas, saya ingin menyampaikan kesan & saran setelah mengunduh dokumen "${pendingDownloadDoc.title}".`
+    `Assalamu'alaikum Admin Sahabat Tenaga Pelaksana Gizi Puskesmas, saya ingin menyampaikan kesan & saran setelah mengunduh ${activeItem.kind} "${activeItem.title}".`
   );
 
   return (
@@ -105,7 +101,7 @@ export function DonationDownloadModal() {
           </div>
         </div>
 
-        {/* Right: Voluntary Message, Bank Copy & Free Download CTA */}
+        {/* Right: Voluntary Message & Free Download CTA */}
         <div className="flex flex-col justify-between p-6 sm:p-7 md:col-span-7">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200/80">
@@ -118,9 +114,9 @@ export function DonationDownloadModal() {
             </h2>
 
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Anda akan mengunduh dokumen{' '}
-              <strong className="text-slate-900">&ldquo;{pendingDownloadDoc.title}&rdquo;</strong>{' '}
-              ({pendingDownloadDoc.fileFormat} · {pendingDownloadDoc.fileSize}).
+              Anda akan mengunduh {activeItem.kind}{' '}
+              <strong className="text-slate-900">&ldquo;{activeItem.title}&rdquo;</strong>{' '}
+              ({activeItem.fileFormat} · {activeItem.fileSize}).
             </p>
 
             <div className="mt-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 text-xs sm:text-sm leading-relaxed text-emerald-950">
@@ -128,7 +124,7 @@ export function DonationDownloadModal() {
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
                 <span>
                   Donasi bersifat <strong>sukarela</strong> dan tanpa nominal minimal.{' '}
-                  <strong>Walaupun tidak melakukan donasi, dokumen tetap dapat diunduh GRATIS.</strong>
+                  <strong>Walaupun tidak melakukan donasi, {activeItem.kind} tetap dapat diunduh GRATIS.</strong>
                 </span>
               </p>
             </div>
@@ -158,42 +154,17 @@ export function DonationDownloadModal() {
               </ul>
             </div>
 
-            {/* Official Bank Transfer Box */}
-            <div className="mt-4 rounded-2xl border border-sky-200/80 bg-sky-50/50 p-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-900">
-                <Landmark className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                <span>{bankName}</span>
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-white px-3.5 py-2.5">
-                <div>
-                  <p className="font-mono text-base sm:text-lg font-extrabold tracking-wide text-[#0B3B75] tabular-nums">
-                    {accountNumber}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-600">
-                    Atas Nama: <span className="text-slate-900">{accountHolder}</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyAccount}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition-colors whitespace-nowrap"
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salin No. Rek</span>
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* Primary Free Download CTA & Secondary Actions */}
           <div className="mt-6 space-y-2.5 border-t border-slate-100 pt-5">
             <button
               type="button"
-              onClick={confirmFreeDocumentDownload}
+              onClick={activeItem.onConfirm}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-teal-700 transition-colors"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Lanjutkan Download GRATIS ({pendingDownloadDoc.fileFormat})</span>
+              <span>Lanjutkan Download GRATIS ({activeItem.fileFormat})</span>
             </button>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
