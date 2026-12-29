@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -48,6 +48,7 @@ function ProdukPageContent() {
   const searchParams = useSearchParams();
   const qParam = searchParams.get('q') || '';
   const catParam = searchParams.get('cat') as ProductCategory | null;
+  const idParam = searchParams.get('id');
 
   const productCategories = useMemo(() => {
     const active = state.productCategories.filter((c) => c.active).map((c) => c.name);
@@ -61,10 +62,30 @@ function ProdukPageContent() {
   const [selectedSource, setSelectedSource] = useState<PurchaseSource>('ALL');
   const [priceRange, setPriceRange] = useState<PriceRange>('ALL');
   const [detailProduct, setDetailProduct] = useState<NutritionProduct | null>(null);
+  const [dismissedIdParam, setDismissedIdParam] = useState<string | null>(null);
+  const [siteOrigin, setSiteOrigin] = useState('');
   const [orderName, setOrderName] = useState('');
   const [orderQty, setOrderQty] = useState('1');
   const [orderAddress, setOrderAddress] = useState('');
   const [orderPhone, setOrderPhone] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled && typeof window !== 'undefined') {
+        setSiteOrigin(window.location.origin);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const linkedProduct =
+    idParam && dismissedIdParam !== idParam
+      ? state.products.find((p) => p.id === idParam) || null
+      : null;
+  const activeDetailProduct = detailProduct || linkedProduct;
 
   const openProductDetail = (product: NutritionProduct) => {
     setDetailProduct(product);
@@ -72,6 +93,13 @@ function ProdukPageContent() {
     setOrderQty('1');
     setOrderAddress('');
     setOrderPhone('');
+  };
+
+  const closeProductDetail = () => {
+    setDetailProduct(null);
+    if (idParam) {
+      setDismissedIdParam(idParam);
+    }
   };
 
   const filteredProducts = useMemo(() => {
@@ -376,12 +404,12 @@ function ProdukPageContent() {
       </div>
 
       {/* Product Detail Modal */}
-      {detailProduct && (
+      {activeDetailProduct && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          onClick={() => setDetailProduct(null)}
+          onClick={closeProductDetail}
         >
           <div
             className="grid max-h-[90vh] w-full max-w-3xl grid-cols-1 overflow-y-auto rounded-2xl bg-white shadow-2xl md:grid-cols-12"
@@ -389,10 +417,10 @@ function ProdukPageContent() {
           >
             <div className="relative min-h-[260px] bg-slate-50 md:col-span-5">
               <ProductCardArtwork
-                title={detailProduct.title}
-                category={detailProduct.category}
-                imageUrl={detailProduct.imageUrl}
-                palette={detailProduct.paletteTheme}
+                title={activeDetailProduct.title}
+                category={activeDetailProduct.category}
+                imageUrl={activeDetailProduct.imageUrl}
+                palette={activeDetailProduct.paletteTheme}
               />
             </div>
 
@@ -400,14 +428,14 @@ function ProdukPageContent() {
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-amber-700">{detailProduct.category}</p>
+                    <p className="text-xs font-semibold text-amber-700">{activeDetailProduct.category}</p>
                     <h2 className="mt-1 font-display text-xl font-bold text-slate-900">
-                      {detailProduct.title}
+                      {activeDetailProduct.title}
                     </h2>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDetailProduct(null)}
+                    onClick={closeProductDetail}
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
                     aria-label="Tutup detail produk"
                   >
@@ -416,11 +444,11 @@ function ProdukPageContent() {
                 </div>
 
                 <p className="mt-3 font-display text-2xl font-extrabold text-rose-600 tabular-nums">
-                  {formatCurrencyIDR(detailProduct.price)}
+                  {formatCurrencyIDR(activeDetailProduct.price)}
                 </p>
 
                 <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                  {detailProduct.description}
+                  {activeDetailProduct.description}
                 </p>
 
                 <div className="mt-5 rounded-xl bg-slate-50 p-4">
@@ -428,7 +456,7 @@ function ProdukPageContent() {
                     Spesifikasi & Keunggulan
                   </p>
                   <ul className="mt-2.5 space-y-2">
-                    {detailProduct.specs.map((spec, idx) => (
+                    {activeDetailProduct.specs.map((spec, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-slate-700">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
                         <span>{spec}</span>
@@ -439,14 +467,21 @@ function ProdukPageContent() {
 
                 {/* Kontak Person / Narahubung & Order Langsung via WhatsApp */}
                 {(() => {
-                  const cpName = detailProduct.contactName?.trim() || 'Narahubung Sahabat TPG Puskesmas';
+                  const cpName = activeDetailProduct.contactName?.trim() || 'Narahubung Sahabat TPG Puskesmas';
                   const rawWa =
-                    detailProduct.contactWhatsapp?.trim() ||
+                    activeDetailProduct.contactWhatsapp?.trim() ||
                     state.settings.contactWhatsapp ||
                     OFFICIAL_PROFILE.whatsappNumber;
                   const waDigits = normalizeWaNumber(rawWa);
-                  const formatLine = `${orderName.trim() || 'Nama Pemesan'}_${orderQty.trim() || 'Jumlah Yang Dipesan'}_${orderAddress.trim() || 'Alamat Pengiriman'}_${orderPhone.trim() || 'Nomor yang bisa dihubungi'}`;
-                  const waMessage = `Halo ${cpName}, saya ingin memesan produk *${detailProduct.title}*.\n\nFormat Pesanan:\n${formatLine}`;
+                  const productLink = `${siteOrigin}/produk?id=${encodeURIComponent(activeDetailProduct.id)}`;
+                  const formattedLines = [
+                    `Nama Pemesan : ${orderName.trim() || '-'}`,
+                    `jumlah : ${orderQty.trim() || '1'}`,
+                    `Alamat : ${orderAddress.trim() || '-'}`,
+                    `link produk : ${productLink}`,
+                    `nomor narahubung : ${orderPhone.trim() || '-'}`,
+                  ].join('\n');
+                  const waMessage = `Halo ${cpName}, saya ingin memesan produk *${activeDetailProduct.title}*.\n\n${formattedLines}`;
                   const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`;
 
                   return (
@@ -505,7 +540,7 @@ function ProdukPageContent() {
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700">
-                            Nomor yang bisa dihubungi
+                            Nomor Narahubung
                           </label>
                           <input
                             type="tel"
@@ -517,9 +552,11 @@ function ProdukPageContent() {
                         </div>
                       </div>
 
-                      <div className="rounded-lg bg-white/80 px-3 py-2 text-[11px] text-slate-600 border border-emerald-100 break-words">
-                        <span className="font-semibold text-slate-700">Format Pesan WA: </span>
-                        <span className="font-mono">{formatLine}</span>
+                      <div className="rounded-lg bg-white/85 px-3 py-2.5 text-[11px] text-slate-700 border border-emerald-100">
+                        <p className="font-semibold text-emerald-900 mb-1">Format Pesan WA (otomatis):</p>
+                        <pre className="whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-slate-700">
+                          {formattedLines}
+                        </pre>
                       </div>
 
                       <a
@@ -537,9 +574,9 @@ function ProdukPageContent() {
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
-                {detailProduct.shopeeUrl && (
+                {activeDetailProduct.shopeeUrl && (
                   <a
-                    href={detailProduct.shopeeUrl}
+                    href={activeDetailProduct.shopeeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-orange-700"
@@ -548,9 +585,9 @@ function ProdukPageContent() {
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
-                {detailProduct.ekatalogUrl && (
+                {activeDetailProduct.ekatalogUrl && (
                   <a
-                    href={detailProduct.ekatalogUrl}
+                    href={activeDetailProduct.ekatalogUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700"
@@ -559,9 +596,9 @@ function ProdukPageContent() {
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
-                {detailProduct.tokopediaUrl && (
+                {activeDetailProduct.tokopediaUrl && (
                   <a
-                    href={detailProduct.tokopediaUrl}
+                    href={activeDetailProduct.tokopediaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-600 hover:text-white transition-colors"
