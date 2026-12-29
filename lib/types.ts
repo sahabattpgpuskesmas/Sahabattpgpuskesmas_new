@@ -57,14 +57,18 @@ export interface ArticleInlineRun {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strikethrough?: boolean;
+  fontSize?: 'sm' | 'base' | 'lg' | 'xl';
   href?: string;
 }
 
+export type ArticleTextAlign = 'left' | 'center' | 'right' | 'justify';
+
 export type ArticleDocumentBlock =
-  | { type: 'heading'; level: 1 | 2 | 3 | 4; runs: ArticleInlineRun[] }
-  | { type: 'paragraph'; runs: ArticleInlineRun[] }
-  | { type: 'blockquote'; runs: ArticleInlineRun[] }
-  | { type: 'list'; ordered: boolean; items: ArticleInlineRun[][] }
+  | { type: 'heading'; level: 1 | 2 | 3 | 4; align?: ArticleTextAlign; runs: ArticleInlineRun[] }
+  | { type: 'paragraph'; align?: ArticleTextAlign; runs: ArticleInlineRun[] }
+  | { type: 'blockquote'; align?: ArticleTextAlign; runs: ArticleInlineRun[] }
+  | { type: 'list'; ordered: boolean; align?: ArticleTextAlign; items: ArticleInlineRun[][] }
   | { type: 'table'; rows: { isHeader?: boolean; cells: ArticleInlineRun[][] }[] }
   | { type: 'image'; src: string; alt?: string };
 
@@ -142,6 +146,8 @@ export interface NutritionProduct {
   shopeeUrl: string;
   tokopediaUrl: string;
   ekatalogUrl: string;
+  contactName?: string;
+  contactWhatsapp?: string;
   specs: string[];
   inStock: boolean;
   featured: boolean;
@@ -279,4 +285,51 @@ export interface PortalState {
   donationReports: DonationReport[];
   notifications: AppNotification[];
   settings: WebsiteSettings;
+  toolkitConfig?: ToolkitConfig;
+}
+
+export type ToolkitTabKey =
+  | 'kalkulator'
+  | 'template'
+  | 'perencanaan'
+  | 'monev'
+  | 'generator'
+  | 'bank';
+
+export type ToolkitTone = 'emerald' | 'rose' | 'amber' | 'violet' | 'sky' | 'teal';
+
+export interface ToolkitCategoryConfig {
+  id: ToolkitTabKey;
+  title: string;
+  description: string;
+  tone: ToolkitTone;
+  active?: boolean;
+}
+
+export interface ToolkitPopularConfig {
+  id: string;
+  title: string;
+  tab: ToolkitTabKey;
+  subTab?: string;
+  popular?: boolean;
+  active?: boolean;
+  tone: ToolkitTone;
+  externalUrl?: string;
+}
+
+export interface ToolkitCustomTool {
+  id: string;
+  title: string;
+  description: string;
+  categoryId: ToolkitTabKey;
+  url?: string;
+  popular?: boolean;
+  active: boolean;
+  tone: ToolkitTone;
+}
+
+export interface ToolkitConfig {
+  categories: ToolkitCategoryConfig[];
+  popularTools: ToolkitPopularConfig[];
+  customTools: ToolkitCustomTool[];
 }

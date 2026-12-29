@@ -6,6 +6,20 @@ import type { ArticleDocumentBlock, ArticleInlineRun, NutritionArticle } from '@
 import { sanitizeHref, sanitizeImageSrc } from '@/lib/article-doc-parser';
 import { buildDrivePreviewUrl, buildDriveViewUrl } from '@/lib/google-drive';
 
+const FONT_SIZE_CLASS = {
+  sm: 'text-sm',
+  base: 'text-base',
+  lg: 'text-lg',
+  xl: 'text-xl',
+} as const;
+
+const ALIGN_CLASS = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+  justify: 'text-justify',
+} as const;
+
 function InlineRuns({ runs }: { runs: ArticleInlineRun[] }) {
   return (
     <>
@@ -15,6 +29,10 @@ function InlineRuns({ runs }: { runs: ArticleInlineRun[] }) {
         if (run.bold) content = <strong>{content}</strong>;
         if (run.italic) content = <em>{content}</em>;
         if (run.underline) content = <span className="underline">{content}</span>;
+        if (run.strikethrough) content = <span className="line-through">{content}</span>;
+        if (run.fontSize) {
+          content = <span className={FONT_SIZE_CLASS[run.fontSize]}>{content}</span>;
+        }
         if (run.href) {
           const safeUrl = sanitizeHref(run.href);
           if (safeUrl) {
@@ -41,23 +59,26 @@ function DocumentBlocks({ blocks }: { blocks: ArticleDocumentBlock[] }) {
   return (
     <div className="space-y-4 text-base leading-[1.8] text-slate-800">
       {blocks.map((block, idx) => {
+        const alignClass =
+          'align' in block && block.align ? ALIGN_CLASS[block.align] : '';
+
         if (block.type === 'heading') {
           if (block.level === 1) {
             return (
-              <h2 key={idx} className="pt-3 font-display text-2xl font-extrabold text-[#0E3B49]">
+              <h2 key={idx} className={`pt-3 font-display text-2xl font-extrabold text-[#0E3B49] ${alignClass}`}>
                 <InlineRuns runs={block.runs} />
               </h2>
             );
           }
           if (block.level === 2) {
             return (
-              <h3 key={idx} className="pt-2 font-display text-xl font-bold text-[#0E3B49]">
+              <h3 key={idx} className={`pt-2 font-display text-xl font-bold text-[#0E3B49] ${alignClass}`}>
                 <InlineRuns runs={block.runs} />
               </h3>
             );
           }
           return (
-            <h4 key={idx} className="pt-1 font-display text-base sm:text-lg font-bold text-slate-900">
+            <h4 key={idx} className={`pt-1 font-display text-base sm:text-lg font-bold text-slate-900 ${alignClass}`}>
               <InlineRuns runs={block.runs} />
             </h4>
           );
@@ -65,7 +86,7 @@ function DocumentBlocks({ blocks }: { blocks: ArticleDocumentBlock[] }) {
 
         if (block.type === 'paragraph') {
           return (
-            <p key={idx} className="text-slate-700 whitespace-pre-line">
+            <p key={idx} className={`text-slate-700 whitespace-pre-line ${alignClass}`}>
               <InlineRuns runs={block.runs} />
             </p>
           );
@@ -75,7 +96,7 @@ function DocumentBlocks({ blocks }: { blocks: ArticleDocumentBlock[] }) {
           return (
             <blockquote
               key={idx}
-              className="rounded-r-xl border-l-4 border-teal-500 bg-teal-50/50 px-4 py-3 text-sm sm:text-base italic text-slate-700"
+              className={`rounded-r-xl border-l-4 border-teal-500 bg-teal-50/50 px-4 py-3 text-sm sm:text-base italic text-slate-700 ${alignClass}`}
             >
               <InlineRuns runs={block.runs} />
             </blockquote>
@@ -85,7 +106,7 @@ function DocumentBlocks({ blocks }: { blocks: ArticleDocumentBlock[] }) {
         if (block.type === 'list') {
           if (block.ordered) {
             return (
-              <ol key={idx} className="list-decimal space-y-1.5 pl-6 text-slate-700">
+              <ol key={idx} className={`list-decimal space-y-1.5 pl-6 text-slate-700 ${alignClass}`}>
                 {block.items.map((item, i) => (
                   <li key={i}>
                     <InlineRuns runs={item} />
@@ -95,7 +116,7 @@ function DocumentBlocks({ blocks }: { blocks: ArticleDocumentBlock[] }) {
             );
           }
           return (
-            <ul key={idx} className="list-disc space-y-1.5 pl-6 text-slate-700">
+            <ul key={idx} className={`list-disc space-y-1.5 pl-6 text-slate-700 ${alignClass}`}>
               {block.items.map((item, i) => (
                 <li key={i}>
                   <InlineRuns runs={item} />
@@ -178,57 +199,59 @@ export function ArticleDocumentRenderer({ article }: { article: NutritionArticle
     article.attachmentViewUrl ||
     (article.attachmentDriveFileId ? buildDriveViewUrl(article.attachmentDriveFileId) : undefined);
 
-  const hasAttachment = Boolean(
-    article.attachmentFileName || hasBlocks || hasPdfDataUrl || hasDrivePreview || downloadHref
+  const hasFileAttachment = Boolean(
+    article.attachmentFileName || hasPdfDataUrl || hasDrivePreview || downloadHref
   );
 
-  if (!hasAttachment) return null;
+  if (!hasFileAttachment && !hasBlocks) return null;
 
   return (
     <div className="space-y-5">
-      {/* Toolbar Info Dokumen Asli */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 px-4 py-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
-            <FileText className="h-4 w-4" aria-hidden="true" />
+      {/* Toolbar Info Dokumen Asli (hanya tampil jika ada file/tautan terlampir) */}
+      {hasFileAttachment && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
+              <FileText className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs sm:text-sm font-bold text-[#0E3B49]">
+                {article.attachmentFileName || 'Dokumen Artikel Terlampir'}
+              </p>
+              <p className="text-[11px] text-teal-800">
+                Format: {article.attachmentFileType || 'Dokumen'}
+                {article.attachmentFileSize ? ` · ${article.attachmentFileSize}` : ''}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-xs sm:text-sm font-bold text-[#0E3B49]">
-              {article.attachmentFileName || 'Dokumen Artikel Terlampir'}
-            </p>
-            <p className="text-[11px] text-teal-800">
-              Format: {article.attachmentFileType || 'Dokumen'}
-              {article.attachmentFileSize ? ` · ${article.attachmentFileSize}` : ''}
-            </p>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {viewHref && (
-            <a
-              href={viewHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Buka Dokumen</span>
-            </a>
-          )}
-          {downloadHref && (
-            <a
-              href={downloadHref}
-              download={article.attachmentFileName || `${article.slug}.${(article.attachmentFileType || 'pdf').toLowerCase()}`}
-              target={article.attachmentDownloadUrl ? '_blank' : undefined}
-              rel={article.attachmentDownloadUrl ? 'noopener noreferrer' : undefined}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Unduh File Asli</span>
-            </a>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {viewHref && (
+              <a
+                href={viewHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Buka Dokumen</span>
+              </a>
+            )}
+            {downloadHref && (
+              <a
+                href={downloadHref}
+                download={article.attachmentFileName || `${article.slug}.${(article.attachmentFileType || 'pdf').toLowerCase()}`}
+                target={article.attachmentDownloadUrl ? '_blank' : undefined}
+                rel={article.attachmentDownloadUrl ? 'noopener noreferrer' : undefined}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Unduh File Asli</span>
+              </a>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Inline PDF Viewer */}
       {hasPdfDataUrl && (
@@ -253,9 +276,15 @@ export function ArticleDocumentRenderer({ article }: { article: NutritionArticle
         </div>
       )}
 
-      {/* Structured Word / Markdown / Text Blocks */}
+      {/* Structured Word / Rich Text / Markdown / Text Blocks */}
       {hasBlocks && article.attachmentBlocks && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+        <div
+          className={
+            hasFileAttachment
+              ? 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs'
+              : 'max-w-3xl'
+          }
+        >
           <DocumentBlocks blocks={article.attachmentBlocks} />
         </div>
       )}

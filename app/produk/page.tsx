@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   ExternalLink,
   Filter,
+  MessageCircle,
+  Phone,
   RotateCcw,
   Search,
   ShoppingBag,
@@ -18,6 +20,15 @@ import { useAppStore } from '@/components/AppStoreProvider';
 import { ProductCardArtwork } from '@/components/VisualArtwork';
 import { NutritionProduct, ProductCategory } from '@/lib/types';
 import { formatCurrencyIDR } from '@/lib/download-helper';
+import { OFFICIAL_PROFILE } from '@/lib/brand';
+
+function normalizeWaNumber(raw?: string): string {
+  const digits = (raw || OFFICIAL_PROFILE.whatsappNumber).replace(/\D/g, '');
+  if (!digits) return OFFICIAL_PROFILE.whatsappNumber;
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('62')) return digits;
+  return `62${digits}`;
+}
 
 const PRODUCT_CATEGORIES: ProductCategory[] = [
   'Buku Edukasi',
@@ -50,6 +61,18 @@ function ProdukPageContent() {
   const [selectedSource, setSelectedSource] = useState<PurchaseSource>('ALL');
   const [priceRange, setPriceRange] = useState<PriceRange>('ALL');
   const [detailProduct, setDetailProduct] = useState<NutritionProduct | null>(null);
+  const [orderName, setOrderName] = useState('');
+  const [orderQty, setOrderQty] = useState('1');
+  const [orderAddress, setOrderAddress] = useState('');
+  const [orderPhone, setOrderPhone] = useState('');
+
+  const openProductDetail = (product: NutritionProduct) => {
+    setDetailProduct(product);
+    setOrderName('');
+    setOrderQty('1');
+    setOrderAddress('');
+    setOrderPhone('');
+  };
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -270,7 +293,7 @@ function ProdukPageContent() {
                 >
                   <button
                     type="button"
-                    onClick={() => setDetailProduct(product)}
+                    onClick={() => openProductDetail(product)}
                     className="relative aspect-[4/3] w-full overflow-hidden border-b border-slate-100 text-left focus:outline-none"
                   >
                     <ProductCardArtwork
@@ -286,7 +309,7 @@ function ProdukPageContent() {
                       <p className="text-xs font-semibold text-amber-700">{product.category}</p>
                       <button
                         type="button"
-                        onClick={() => setDetailProduct(product)}
+                        onClick={() => openProductDetail(product)}
                         className="mt-1 text-left font-display text-base font-bold leading-snug text-slate-900 hover:text-teal-700 transition-colors"
                       >
                         {product.title}
@@ -303,10 +326,10 @@ function ProdukPageContent() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => setDetailProduct(product)}
+                          onClick={() => openProductDetail(product)}
                           className="text-xs font-semibold text-teal-700 hover:underline"
                         >
-                          Detail Produk
+                          Detail &amp; Pesan
                         </button>
                       </div>
 
@@ -413,9 +436,107 @@ function ProdukPageContent() {
                     ))}
                   </ul>
                 </div>
+
+                {/* Kontak Person / Narahubung & Order Langsung via WhatsApp */}
+                {(() => {
+                  const cpName = detailProduct.contactName?.trim() || 'Narahubung Sahabat TPG Puskesmas';
+                  const rawWa =
+                    detailProduct.contactWhatsapp?.trim() ||
+                    state.settings.contactWhatsapp ||
+                    OFFICIAL_PROFILE.whatsappNumber;
+                  const waDigits = normalizeWaNumber(rawWa);
+                  const formatLine = `${orderName.trim() || 'Nama Pemesan'}_${orderQty.trim() || 'Jumlah Yang Dipesan'}_${orderAddress.trim() || 'Alamat Pengiriman'}_${orderPhone.trim() || 'Nomor yang bisa dihubungi'}`;
+                  const waMessage = `Halo ${cpName}, saya ingin memesan produk *${detailProduct.title}*.\n\nFormat Pesanan:\n${formatLine}`;
+                  const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`;
+
+                  return (
+                    <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                            Narahubung &amp; Pesan Langsung (WA)
+                          </p>
+                          <p className="mt-0.5 text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                            <Phone className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                            <span>
+                              {cpName} · <span className="tabular-nums">{waDigits}</span>
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            Nama Pemesan
+                          </label>
+                          <input
+                            type="text"
+                            value={orderName}
+                            onChange={(e) => setOrderName(e.target.value)}
+                            placeholder="Nama lengkap pemesan"
+                            className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            Jumlah Yang Dipesan
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={orderQty}
+                            onChange={(e) => setOrderQty(e.target.value)}
+                            placeholder="1"
+                            className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs tabular-nums focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            Alamat Pengiriman
+                          </label>
+                          <input
+                            type="text"
+                            value={orderAddress}
+                            onChange={(e) => setOrderAddress(e.target.value)}
+                            placeholder="Alamat lengkap / Puskesmas"
+                            className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            Nomor yang bisa dihubungi
+                          </label>
+                          <input
+                            type="tel"
+                            value={orderPhone}
+                            onChange={(e) => setOrderPhone(e.target.value)}
+                            placeholder="08xxxxxxxxxx"
+                            className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs tabular-nums focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg bg-white/80 px-3 py-2 text-[11px] text-slate-600 border border-emerald-100 break-words">
+                        <span className="font-semibold text-slate-700">Format Pesan WA: </span>
+                        <span className="font-mono">{formatLine}</span>
+                      </div>
+
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition-colors"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <span>Order Sekarang via WhatsApp</span>
+                      </a>
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
                 {detailProduct.shopeeUrl && (
                   <a
                     href={detailProduct.shopeeUrl}

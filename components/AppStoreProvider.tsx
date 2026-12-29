@@ -13,11 +13,13 @@ import {
   NutritionDocument,
   NutritionProduct,
   PortalState,
+  ToolkitConfig,
   UserProfile,
   UserRole,
   WebsiteSettings,
 } from '@/lib/types';
 import { INITIAL_PORTAL_STATE } from '@/lib/seed-data';
+import { DEFAULT_TOOLKIT_CONFIG } from '@/lib/toolkit-tools';
 import {
   getSupabaseClient,
   getSupabaseRuntimeStatus,
@@ -224,6 +226,8 @@ interface AppStoreContextValue {
   markNotificationRead: (notifId: string) => void;
   markAllNotificationsRead: () => void;
   updateWebsiteSettings: (updates: Partial<WebsiteSettings>) => void;
+  updateToolkitConfig: (config: ToolkitConfig) => void;
+  resetToolkitConfig: () => void;
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
@@ -373,6 +377,10 @@ export function AppStoreProvider({
                     ? parsed.settings.totalVisits
                     : prev.settings.totalVisits) + 1,
               },
+              toolkitConfig:
+                parsed.toolkitConfig && Array.isArray(parsed.toolkitConfig.categories)
+                  ? parsed.toolkitConfig
+                  : prev.toolkitConfig || DEFAULT_TOOLKIT_CONFIG,
             }));
           }
         }
@@ -2020,6 +2028,25 @@ export function AppStoreProvider({
     [notify, supabaseStatus.configured]
   );
 
+  const updateToolkitConfig = useCallback(
+    (config: ToolkitConfig) => {
+      setState((prev) => ({
+        ...prev,
+        toolkitConfig: config,
+      }));
+      notify({ type: 'success', title: 'Pengaturan Toolkit berhasil disimpan.' });
+    },
+    [notify]
+  );
+
+  const resetToolkitConfig = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      toolkitConfig: DEFAULT_TOOLKIT_CONFIG,
+    }));
+    notify({ type: 'info', title: 'Toolkit dikembalikan ke pengaturan bawaan.' });
+  }, [notify]);
+
   const value: AppStoreContextValue = {
     state,
     hydrated,
@@ -2107,6 +2134,8 @@ export function AppStoreProvider({
     markNotificationRead,
     markAllNotificationsRead,
     updateWebsiteSettings,
+    updateToolkitConfig,
+    resetToolkitConfig,
   };
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;

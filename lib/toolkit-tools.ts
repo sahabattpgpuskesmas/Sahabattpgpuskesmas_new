@@ -1,3 +1,5 @@
+import type { ToolkitConfig, ToolkitTone } from './types';
+
 export type ToolkitTabId =
   | 'kalkulator'
   | 'template'
@@ -10,7 +12,8 @@ export interface ToolkitCategoryCard {
   id: ToolkitTabId;
   title: string;
   description: string;
-  tone: 'emerald' | 'rose' | 'amber' | 'violet' | 'sky' | 'teal';
+  tone: ToolkitTone;
+  active?: boolean;
 }
 
 export interface PopularToolItem {
@@ -19,7 +22,9 @@ export interface PopularToolItem {
   tab: ToolkitTabId;
   subTab?: string;
   popular?: boolean;
-  tone: 'emerald' | 'rose' | 'violet' | 'teal' | 'sky' | 'amber';
+  active?: boolean;
+  tone: ToolkitTone;
+  externalUrl?: string;
 }
 
 export const TOOLKIT_CATEGORIES: ToolkitCategoryCard[] = [
@@ -28,36 +33,42 @@ export const TOOLKIT_CATEGORIES: ToolkitCategoryCard[] = [
     title: 'Kalkulator Gizi',
     description: 'Hitung dan interpretasi status gizi dengan cepat dan sesuai standar.',
     tone: 'emerald',
+    active: true,
   },
   {
     id: 'template',
     title: 'Template & Format',
     description: 'Unduh berbagai template dokumen kerja program gizi siap pakai.',
     tone: 'rose',
+    active: true,
   },
   {
     id: 'perencanaan',
     title: 'Perencanaan Program',
     description: 'Bantu menyusun analisis situasi, RPK, POA, dan rencana kegiatan gizi.',
     tone: 'amber',
+    active: true,
   },
   {
     id: 'monev',
     title: 'Monitoring & Evaluasi',
     description: 'Pantau capaian indikator, analisis hasil, dan susun rencana tindak lanjut.',
     tone: 'violet',
+    active: true,
   },
   {
     id: 'generator',
     title: 'Generator Dokumen',
     description: 'Buat draft analisis, laporan, atau dokumen kerja otomatis sesuai kebutuhan.',
     tone: 'sky',
+    active: true,
   },
   {
     id: 'bank',
     title: 'Bank Tools Lainnya',
     description: 'Kumpulan alat bantu tambahan untuk mendukung pekerjaan harian TPG.',
     tone: 'teal',
+    active: true,
   },
 ];
 
@@ -68,6 +79,7 @@ export const POPULAR_TOOLS: PopularToolItem[] = [
     tab: 'kalkulator',
     subTab: 'imt',
     popular: true,
+    active: true,
     tone: 'emerald',
   },
   {
@@ -76,24 +88,28 @@ export const POPULAR_TOOLS: PopularToolItem[] = [
     tab: 'generator',
     subTab: 'analisis',
     popular: true,
+    active: true,
     tone: 'rose',
   },
   {
     id: 'template-laporan',
     title: 'Template Laporan Program',
     tab: 'template',
+    active: true,
     tone: 'violet',
   },
   {
     id: 'rpk-poa',
     title: 'RPK & POA Program Gizi',
     tab: 'perencanaan',
+    active: true,
     tone: 'teal',
   },
   {
     id: 'dashboard-monev',
     title: 'Dashboard Monitoring Gizi',
     tab: 'monev',
+    active: true,
     tone: 'sky',
   },
   {
@@ -101,6 +117,7 @@ export const POPULAR_TOOLS: PopularToolItem[] = [
     title: 'Estimasi Porsi PMT Lokal',
     tab: 'bank',
     subTab: 'pmt',
+    active: true,
     tone: 'amber',
   },
   {
@@ -108,9 +125,16 @@ export const POPULAR_TOOLS: PopularToolItem[] = [
     title: 'Checklist Validasi e-PPGBM',
     tab: 'bank',
     subTab: 'checklist',
+    active: true,
     tone: 'teal',
   },
 ];
+
+export const DEFAULT_TOOLKIT_CONFIG: ToolkitConfig = {
+  categories: TOOLKIT_CATEGORIES.map((c) => ({ ...c, active: c.active !== false })),
+  popularTools: POPULAR_TOOLS.map((t) => ({ ...t, active: t.active !== false })),
+  customTools: [],
+};
 
 export interface ImtResult {
   imt: number;

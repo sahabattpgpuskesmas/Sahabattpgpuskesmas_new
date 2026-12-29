@@ -31,7 +31,13 @@ import {
   ProgramCategory,
 } from '@/lib/types';
 import { formatCurrencyIDR, formatDateID } from '@/lib/download-helper';
-import { parseArticleDocumentFile } from '@/lib/article-doc-parser';
+import {
+  blocksToSafeEditorHtml,
+  parseArticleDocumentFile,
+  parseRichHtmlToBlocks,
+  plainParagraphsToEditorHtml,
+} from '@/lib/article-doc-parser';
+import { RichTextArticleEditor } from './RichTextArticleEditor';
 import {
   DEFAULT_GOOGLE_DRIVE_FOLDER_URL,
   extractGoogleDriveFileId,
@@ -525,6 +531,9 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
   const [category, setCategory] = useState<ArticleCategory>(defaultArticleCat);
   const [excerpt, setExcerpt] = useState('');
   const [contentText, setContentText] = useState('');
+  const [contentHtml, setContentHtml] = useState('');
+  const [editorInitialHtml, setEditorInitialHtml] = useState('');
+  const [editorVersion, setEditorVersion] = useState(0);
   const [coverImage, setCoverImage] = useState('');
   const [coverDriveInput, setCoverDriveInput] = useState('');
   const [status, setStatus] = useState<'published' | 'draft'>('published');
@@ -545,6 +554,13 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
   const [attachmentNote, setAttachmentNote] = useState('');
   const [attachmentWarning, setAttachmentWarning] = useState('');
 
+  const loadEditorHtml = (html: string, plainText = '') => {
+    setEditorInitialHtml(html);
+    setContentHtml(html);
+    setContentText(plainText);
+    setEditorVersion((v) => v + 1);
+  };
+
   const clearAttachment = () => {
     setAttachmentFileName('');
     setAttachmentFileType(undefined);
@@ -563,7 +579,7 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
     setAuthorRole(currentUser?.puskesmas || '');
     setCategory(defaultArticleCat);
     setExcerpt('');
-    setContentText('');
+    loadEditorHtml('', '');
     setCoverImage('');
     setCoverDriveInput('');
     setStatus('published');
@@ -578,7 +594,12 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
     setAuthorRole(art.authorRole || '');
     setCategory(art.category);
     setExcerpt(art.excerpt);
-    setContentText(art.content.join('\n\n'));
+    const plain = art.content.join('\n\n');
+    const initialEditorHtml =
+      Array.isArray(art.attachmentBlocks) && art.attachmentBlocks.length > 0
+        ? blocksToSafeEditorHtml(art.attachmentBlocks)
+        : plainParagraphsToEditorHtml(art.content);
+    loadEditorHtml(initialEditorHtml, plain);
     setCoverImage(art.coverImage || '');
     setCoverDriveInput(art.coverDriveFileId || '');
     setStatus(art.status);
@@ -623,7 +644,11 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
         if (baseName) setTitle(baseName);
       }
       if (!contentText.trim() && parsed.plainParagraphs.length > 0) {
-        setContentText(parsed.plainParagraphs.join('\n\n'));
+        const htmlFromDoc =
+          parsed.blocks.length > 0
+            ? blocksToSafeEditorHtml(parsed.blocks)
+            : plainParagraphsToEditorHtml(parsed.plainParagraphs);
+        loadEditorHtml(htmlFromDoc, parsed.plainParagraphs.join('\n\n'));
       }
       if (!excerpt.trim() && parsed.plainParagraphs.length > 0) {
         const first = parsed.plainParagraphs[0];
@@ -702,6 +727,14 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
     const resolvedAttachmentType =
       attachmentFileType || (docDriveLinks?.fileId ? 'DRIVE' : undefined);
 
+    const parsedEditorBlocks = parseRichHtmlToBlocks(contentHtml);
+    const finalBlocks =
+      parsedEditorBlocks.length > 0
+        ? parsedEditorBlocks
+        : attachmentBlocks && attachmentBlocks.length > 0
+          ? attachmentBlocks
+          : undefined;
+
     const payload = {
       title: title.trim(),
       category,
@@ -720,7 +753,7 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
       attachmentDriveFileId: docDriveLinks?.fileId || undefined,
       attachmentViewUrl: docDriveLinks?.viewUrl || undefined,
       attachmentDownloadUrl: docDriveLinks?.downloadUrl || undefined,
-      attachmentBlocks: attachmentBlocks && attachmentBlocks.length > 0 ? attachmentBlocks : undefined,
+      attachmentBlocks: finalBlocks,
     };
 
     const wordCount = (paragraphs.join(' ') || trimmedExcerpt).split(/\s+/).filter(Boolean).length;
@@ -953,18 +986,19 @@ export function AdminArticlesTab({ onOpenMaster }: { onOpenMaster?: () => void }
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">
-              Konten Lengkap (pisahkan paragraf dengan Enter){' '}
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Konten Lengkap Artikel (Editor Format Teks){' '}
               <span className="font-normal text-slate-400">
-                — otomatis terisi saat unggah Word/TXT/MD atau boleh kosong bila memakai lampiran PDF/Drive
+                — atur huruf tebal, miring, ukuran, rata kiri/tengah/kanan/justify, daftar, dan kutipan
               </span>
             </label>
-            <textarea
-              rows={5}
-              value={contentText}
-              onChange={(e) => setContentText(e.target.value)}
-              placeholder="Tulis isi artikel secara lengkap atau unggah dokumen artikel di atas..."
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            <RichTextArticleEditor
+              contentVersion={editorVersion}
+              initialHtml={editorInitialHtml}
+              onChange={(html, plain) => {
+                setContentHtml(html);
+                setContentText(plain);
+              }}
             />
           </div>
 
@@ -1383,6 +1417,8 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
   const [shopeeUrl, setShopeeUrl] = useState('');
   const [tokopediaUrl, setTokopediaUrl] = useState('');
   const [ekatalogUrl, setEkatalogUrl] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactWhatsapp, setContactWhatsapp] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageDriveInput, setImageDriveInput] = useState('');
 
@@ -1399,6 +1435,8 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
     setShopeeUrl('');
     setTokopediaUrl('');
     setEkatalogUrl('');
+    setContactName('');
+    setContactWhatsapp('');
     setImageUrl('');
     setImageDriveInput('');
   };
@@ -1412,6 +1450,8 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
     setShopeeUrl(p.shopeeUrl);
     setTokopediaUrl(p.tokopediaUrl);
     setEkatalogUrl(p.ekatalogUrl);
+    setContactName(p.contactName || '');
+    setContactWhatsapp(p.contactWhatsapp || '');
     setImageUrl(p.imageUrl || '');
     setImageDriveInput(p.imageDriveFileId || '');
   };
@@ -1442,6 +1482,8 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
         shopeeUrl: shopeeUrl.trim(),
         tokopediaUrl: tokopediaUrl.trim(),
         ekatalogUrl: ekatalogUrl.trim(),
+        contactName: contactName.trim() || undefined,
+        contactWhatsapp: contactWhatsapp.trim() || undefined,
         imageUrl: resolvedImage,
         imageDriveFileId,
       });
@@ -1454,6 +1496,8 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
         shopeeUrl: shopeeUrl.trim(),
         tokopediaUrl: tokopediaUrl.trim(),
         ekatalogUrl: ekatalogUrl.trim(),
+        contactName: contactName.trim() || undefined,
+        contactWhatsapp: contactWhatsapp.trim() || undefined,
         imageUrl: resolvedImage,
         imageDriveFileId,
         paletteTheme: 'teal',
@@ -1568,6 +1612,26 @@ export function AdminProductsTab({ onOpenMaster }: { onOpenMaster?: () => void }
               onChange={(e) => setTokopediaUrl(e.target.value)}
               placeholder="https://www.tokopedia.com/..."
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Nama Narahubung (Opsional)</label>
+            <input
+              type="text"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="Contoh: Admin Produk Sahabat TPG"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">No. WhatsApp Narahubung (Opsional)</label>
+            <input
+              type="tel"
+              value={contactWhatsapp}
+              onChange={(e) => setContactWhatsapp(e.target.value)}
+              placeholder="085397812593 (kosong = WA resmi portal)"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums"
             />
           </div>
           <div>

@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { useAppStore } from '@/components/AppStoreProvider';
 import {
@@ -39,6 +40,7 @@ import {
   AdminAppManagementTab,
   AdminMasterDataTab,
 } from '@/components/admin/AdminSystemTabs';
+import { AdminToolkitTab } from '@/components/admin/AdminToolkitTab';
 import { formatCurrencyIDR } from '@/lib/download-helper';
 
 type AdminTab =
@@ -46,6 +48,7 @@ type AdminTab =
   | 'documents'
   | 'articles'
   | 'media'
+  | 'toolkit'
   | 'products'
   | 'community'
   | 'donations'
@@ -76,6 +79,7 @@ function AdminDashboardContent() {
       'documents',
       'articles',
       'media',
+      'toolkit',
       'products',
       'community',
       'donations',
@@ -263,6 +267,7 @@ on conflict (id) do update set role = 'administrator', active = true;`;
     { id: 'documents', label: 'Manajemen Dokumen', icon: <FileText className="h-4 w-4" /> },
     { id: 'articles', label: 'Manajemen Artikel', icon: <BookOpen className="h-4 w-4" /> },
     { id: 'media', label: 'Media Edukasi', icon: <ImageIcon className="h-4 w-4" /> },
+    { id: 'toolkit', label: 'Manajemen Toolkit', icon: <Wrench className="h-4 w-4" />, adminOnly: true },
     { id: 'products', label: 'Manajemen Produk', icon: <ShoppingCart className="h-4 w-4" />, adminOnly: true },
     { id: 'community', label: 'Manajemen Komunitas', icon: <MessageSquare className="h-4 w-4" />, adminOnly: true },
     {
@@ -429,6 +434,7 @@ on conflict (id) do update set role = 'administrator', active = true;`;
           {activeTab === 'documents' && <AdminDocumentsTab />}
           {activeTab === 'articles' && <AdminArticlesTab onOpenMaster={() => setActiveTab('master')} />}
           {activeTab === 'media' && <AdminMediaTab onOpenMaster={() => setActiveTab('master')} />}
+          {activeTab === 'toolkit' && isAdmin && <AdminToolkitTab />}
           {activeTab === 'products' && isAdmin && <AdminProductsTab onOpenMaster={() => setActiveTab('master')} />}
           {activeTab === 'community' && isAdmin && <AdminCommunityTab />}
           {activeTab === 'donations' && isAdmin && <AdminDonationsTab />}

@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Flame,
@@ -24,11 +25,12 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
+import { useAppStore } from '@/components/AppStoreProvider';
 import {
-  POPULAR_TOOLS,
-  TOOLKIT_CATEGORIES,
+  DEFAULT_TOOLKIT_CONFIG,
   ToolkitTabId,
 } from '@/lib/toolkit-tools';
+import { sanitizeHref } from '@/lib/article-doc-parser';
 import {
   BankToolsLainnyaPanel,
   GeneratorDokumenPanel,
@@ -118,7 +120,16 @@ const VALID_TABS: ToolkitTabId[] = [
 ];
 
 function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
-  const [activeTab, setActiveTab] = useState<ToolkitTabId>(initialTab);
+  const { state } = useAppStore();
+  const toolkitConfig = state.toolkitConfig || DEFAULT_TOOLKIT_CONFIG;
+  const visibleCategories = toolkitConfig.categories.filter((c) => c.active !== false);
+  const categoriesList = visibleCategories.length > 0 ? visibleCategories : DEFAULT_TOOLKIT_CONFIG.categories;
+  const visiblePopularTools = toolkitConfig.popularTools.filter((t) => t.active !== false);
+  const activeCustomTools = toolkitConfig.customTools.filter((t) => t.active);
+
+  const [activeTab, setActiveTab] = useState<ToolkitTabId>(
+    categoriesList.some((c) => c.id === initialTab) ? initialTab : categoriesList[0].id
+  );
   const [subTabKey, setSubTabKey] = useState<string | undefined>(undefined);
   const [panelVersion, setPanelVersion] = useState(0);
 
@@ -140,7 +151,8 @@ function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
     el.scrollBy({ left: direction === 'left' ? -280 : 280, behavior: 'smooth' });
   };
 
-  const activeCategory = TOOLKIT_CATEGORIES.find((c) => c.id === activeTab) || TOOLKIT_CATEGORIES[0];
+  const activeCategory = categoriesList.find((c) => c.id === activeTab) || categoriesList[0];
+  const categoryCustomTools = activeCustomTools.filter((t) => t.categoryId === activeCategory.id);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-8">
@@ -201,7 +213,7 @@ function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-              {TOOLKIT_CATEGORIES.map((cat) => {
+              {categoriesList.map((cat) => {
                 const style = CARD_STYLES[cat.tone];
                 const isActive = activeTab === cat.id;
                 return (
@@ -320,28 +332,58 @@ function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
             ref={popularScrollRef}
             className="flex flex-1 gap-3.5 overflow-x-auto pb-2 pt-2 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {POPULAR_TOOLS.map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => openTool(tool.tab, tool.subTab)}
-                className="relative flex min-w-[205px] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-xs hover:border-teal-300 hover:shadow-sm transition-all"
-              >
-                {tool.popular && (
-                  <span className="absolute -top-2 right-3 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
-                    Populer
-                  </span>
-                )}
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${POPULAR_TONE_BG[tool.tone]}`}
+            {visiblePopularTools.map((tool) => {
+              const iconNode = POPULAR_ICON_MAP[tool.id] || <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />;
+              const safeExtUrl = sanitizeHref(tool.externalUrl);
+              if (safeExtUrl) {
+                return (
+                  <a
+                    key={tool.id}
+                    href={safeExtUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative flex min-w-[205px] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-xs hover:border-teal-300 hover:shadow-sm transition-all"
+                  >
+                    {tool.popular && (
+                      <span className="absolute -top-2 right-3 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        Populer
+                      </span>
+                    )}
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${POPULAR_TONE_BG[tool.tone]}`}
+                    >
+                      {iconNode}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold leading-snug text-[#0E3B49] flex items-center gap-1">
+                      <span>{tool.title}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+                    </span>
+                  </a>
+                );
+              }
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => openTool(tool.tab, tool.subTab)}
+                  className="relative flex min-w-[205px] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-xs hover:border-teal-300 hover:shadow-sm transition-all"
                 >
-                  {POPULAR_ICON_MAP[tool.id]}
-                </span>
-                <span className="text-xs sm:text-sm font-bold leading-snug text-[#0E3B49]">
-                  {tool.title}
-                </span>
-              </button>
-            ))}
+                  {tool.popular && (
+                    <span className="absolute -top-2 right-3 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                      Populer
+                    </span>
+                  )}
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${POPULAR_TONE_BG[tool.tone]}`}
+                  >
+                    {iconNode}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold leading-snug text-[#0E3B49]">
+                    {tool.title}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <button
@@ -376,7 +418,7 @@ function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {TOOLKIT_CATEGORIES.map((cat) => (
+            {categoriesList.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
@@ -397,13 +439,53 @@ function ToolkitContent({ initialTab }: { initialTab: ToolkitTabId }) {
           </div>
         </div>
 
-        <div key={`${activeTab}-${panelVersion}`}>
+        <div key={`${activeTab}-${panelVersion}`} className="space-y-6">
           {activeTab === 'kalkulator' && <KalkulatorGiziPanel initialSubTab={subTabKey} />}
           {activeTab === 'template' && <TemplateFormatPanel />}
           {activeTab === 'perencanaan' && <PerencanaanProgramPanel />}
           {activeTab === 'monev' && <MonitoringEvaluasiPanel />}
           {activeTab === 'generator' && <GeneratorDokumenPanel initialSubTab={subTabKey} />}
           {activeTab === 'bank' && <BankToolsLainnyaPanel initialSubTab={subTabKey} />}
+
+          {categoryCustomTools.length > 0 && (
+            <div className="border-t border-slate-100 pt-5 space-y-3">
+              <h3 className="font-display text-sm font-extrabold text-[#0E3B49]">
+                Tools &amp; Tautan Tambahan dari Admin ({categoryCustomTools.length})
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {categoryCustomTools.map((tool) => (
+                  <div
+                    key={tool.id}
+                    className={`flex flex-col justify-between rounded-2xl border p-4 ${POPULAR_TONE_BG[tool.tone]}`}
+                  >
+                    <div>
+                      <h4 className="font-display text-sm font-bold text-[#0E3B49]">
+                        {tool.title}
+                      </h4>
+                      <p className="mt-1 text-xs text-slate-700 leading-relaxed">
+                        {tool.description}
+                      </p>
+                    </div>
+                    {(() => {
+                      const safeUrl = sanitizeHref(tool.url);
+                      if (!safeUrl) return null;
+                      return (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-600 hover:text-white transition-colors"
+                        >
+                          <span>Buka Tool</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      );
+                    })()}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

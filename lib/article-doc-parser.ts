@@ -1,4 +1,4 @@
-import type { ArticleDocumentBlock, ArticleInlineRun } from './types';
+import type { ArticleDocumentBlock, ArticleInlineRun, ArticleTextAlign } from './types';
 
 const ALLOWED_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const SAFE_DATA_IMAGE_REGEX = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
@@ -33,9 +33,48 @@ export function sanitizeImageSrc(raw: string | null | undefined): string | undef
   return undefined;
 }
 
+function parseTextAlign(el: Element): ArticleTextAlign | undefined {
+  const styleAlign = (el as HTMLElement).style?.textAlign?.toLowerCase();
+  const attrAlign = el.getAttribute('align')?.toLowerCase();
+  const raw = styleAlign || attrAlign;
+  if (raw === 'left' || raw === 'center' || raw === 'right' || raw === 'justify') {
+    return raw;
+  }
+  return undefined;
+}
+
+function parseFontSize(el: Element): ArticleInlineRun['fontSize'] | undefined {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'font') {
+    const size = el.getAttribute('size');
+    if (size === '1' || size === '2') return 'sm';
+    if (size === '3') return 'base';
+    if (size === '4' || size === '5') return 'lg';
+    if (size === '6' || size === '7') return 'xl';
+  }
+  const raw = (el as HTMLElement).style?.fontSize?.toLowerCase() || '';
+  if (!raw) return undefined;
+  if (raw === 'small' || raw === 'x-small' || raw.includes('12px') || raw.includes('13px') || raw.includes('14px')) {
+    return 'sm';
+  }
+  if (raw === 'large' || raw.includes('18px') || raw.includes('20px')) return 'lg';
+  if (raw === 'x-large' || raw === 'xx-large' || raw.includes('22px') || raw.includes('24px') || raw.includes('26px')) {
+    return 'xl';
+  }
+  if (raw === 'medium' || raw.includes('15px') || raw.includes('16px')) return 'base';
+  return undefined;
+}
+
 function collectRuns(
   node: Node,
-  inherited: { bold?: boolean; italic?: boolean; underline?: boolean; href?: string } = {}
+  inherited: {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    strikethrough?: boolean;
+    fontSize?: ArticleInlineRun['fontSize'];
+    href?: string;
+  } = {}
 ): ArticleInlineRun[] {
   const runs: ArticleInlineRun[] = [];
 
@@ -47,6 +86,8 @@ function collectRuns(
         ...(inherited.bold ? { bold: true } : {}),
         ...(inherited.italic ? { italic: true } : {}),
         ...(inherited.underline ? { underline: true } : {}),
+        ...(inherited.strikethrough ? { strikethrough: true } : {}),
+        ...(inherited.fontSize ? { fontSize: inherited.fontSize } : {}),
         ...(inherited.href ? { href: inherited.href } : {}),
       });
     }
@@ -67,6 +108,18 @@ function collectRuns(
   if (tag === 'strong' || tag === 'b') next.bold = true;
   if (tag === 'em' || tag === 'i') next.italic = true;
   if (tag === 'u') next.underline = true;
+  if (tag === 's' || tag === 'strike' || tag === 'del') next.strikethrough = true;
+
+  const styleWeight = (el as HTMLElement).style?.fontWeight;
+  if (styleWeight === 'bold' || Number(styleWeight) >= 600) next.bold = true;
+  if ((el as HTMLElement).style?.fontStyle === 'italic') next.italic = true;
+  const styleDeco = (el as HTMLElement).style?.textDecoration || '';
+  if (styleDeco.includes('underline')) next.underline = true;
+  if (styleDeco.includes('line-through')) next.strikethrough = true;
+
+  const size = parseFontSize(el);
+  if (size) next.fontSize = size;
+
   if (tag === 'a') {
     const safeUrl = sanitizeHref(el.getAttribute('href'));
     if (safeUrl) next.href = safeUrl;
@@ -88,24 +141,45 @@ function extractBlocksFromHtml(html: string): ArticleDocumentBlock[] {
   const doc = parser.parseFromString(html, 'text/html');
   const blocks: ArticleDocumentBlock[] = [];
 
-  const walk = (container: Element) => {
-    Array.from(container.children).forEach((el) => {
+  const flushInlineBuffer = (nodes: Node[], align?: ArticleTextAlign) => {
+    if (nodes.length === 0) return;
+    const runs: ArticleInlineRun[] = [];
+    nodes.forEach((n) => runs.push(...collectRuns(n)));
+    if (hasVisibleText(runs)) {
+      blocks.push({ type: 'paragraph', ...(align ? { align } : {}), runs });
+    }
+    nodes.length = 0;
+  };
+
+  const walk = (container: Element, inheritedAlign?: ArticleTextAlign) => {
+    const inlineBuf: Node[] = [];
+    Array.from(container.childNodes).forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if ((child.textContent || '').trim().length > 0) inlineBuf.push(child);
+        return;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+
+      const el = child as Element;
       const tag = el.tagName.toLowerCase();
+      const align = parseTextAlign(el) || inheritedAlign;
 
       if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const level = Number(tag[1]) as 1 | 2 | 3 | 4;
         const runs = collectRuns(el);
         if (hasVisibleText(runs)) {
-          blocks.push({ type: 'heading', level, runs });
+          blocks.push({ type: 'heading', level, ...(align ? { align } : {}), runs });
         }
         return;
       }
 
       if (tag === 'p') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const imgs = Array.from(el.querySelectorAll('img'));
         const runs = collectRuns(el);
         if (hasVisibleText(runs)) {
-          blocks.push({ type: 'paragraph', runs });
+          blocks.push({ type: 'paragraph', ...(align ? { align } : {}), runs });
         }
         imgs.forEach((img) => {
           const safeSrc = sanitizeImageSrc(img.getAttribute('src'));
@@ -121,14 +195,16 @@ function extractBlocksFromHtml(html: string): ArticleDocumentBlock[] {
       }
 
       if (tag === 'blockquote') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const runs = collectRuns(el);
         if (hasVisibleText(runs)) {
-          blocks.push({ type: 'blockquote', runs });
+          blocks.push({ type: 'blockquote', ...(align ? { align } : {}), runs });
         }
         return;
       }
 
       if (tag === 'ul' || tag === 'ol') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const items: ArticleInlineRun[][] = [];
         Array.from(el.children).forEach((li) => {
           if (li.tagName.toLowerCase() === 'li') {
@@ -139,12 +215,13 @@ function extractBlocksFromHtml(html: string): ArticleDocumentBlock[] {
           }
         });
         if (items.length > 0) {
-          blocks.push({ type: 'list', ordered: tag === 'ol', items });
+          blocks.push({ type: 'list', ordered: tag === 'ol', ...(align ? { align } : {}), items });
         }
         return;
       }
 
       if (tag === 'table') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const rows: { isHeader?: boolean; cells: ArticleInlineRun[][] }[] = [];
         const trs = Array.from(el.querySelectorAll('tr'));
         trs.forEach((tr, rowIdx) => {
@@ -166,6 +243,7 @@ function extractBlocksFromHtml(html: string): ArticleDocumentBlock[] {
       }
 
       if (tag === 'img') {
+        flushInlineBuffer(inlineBuf, inheritedAlign);
         const safeSrc = sanitizeImageSrc(el.getAttribute('src'));
         if (safeSrc) {
           blocks.push({
@@ -178,13 +256,107 @@ function extractBlocksFromHtml(html: string): ArticleDocumentBlock[] {
       }
 
       if (tag === 'div' || tag === 'section' || tag === 'article') {
-        walk(el);
+        flushInlineBuffer(inlineBuf, inheritedAlign);
+        const hasBlockChildren = Array.from(el.children).some((c) =>
+          ['p', 'div', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'blockquote', 'table', 'section', 'article'].includes(
+            c.tagName.toLowerCase()
+          )
+        );
+        if (hasBlockChildren) {
+          walk(el, align);
+        } else {
+          const runs = collectRuns(el);
+          if (hasVisibleText(runs)) {
+            blocks.push({ type: 'paragraph', ...(align ? { align } : {}), runs });
+          }
+        }
+        return;
       }
+
+      // Inline element directly inside body/container
+      inlineBuf.push(el);
     });
+    flushInlineBuffer(inlineBuf, inheritedAlign);
   };
 
   walk(doc.body);
   return blocks;
+}
+
+export function parseRichHtmlToBlocks(html: string): ArticleDocumentBlock[] {
+  if (typeof window === 'undefined' || !html || !html.trim()) return [];
+  return extractBlocksFromHtml(html);
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function runsToSafeHtml(runs: ArticleInlineRun[]): string {
+  return runs
+    .map((run) => {
+      if (run.text === '\n') return '<br />';
+      let chunk = escapeHtml(run.text);
+      if (run.fontSize === 'sm') chunk = `<span style="font-size:13px">${chunk}</span>`;
+      if (run.fontSize === 'lg') chunk = `<span style="font-size:18px">${chunk}</span>`;
+      if (run.fontSize === 'xl') chunk = `<span style="font-size:22px">${chunk}</span>`;
+      if (run.strikethrough) chunk = `<s>${chunk}</s>`;
+      if (run.underline) chunk = `<u>${chunk}</u>`;
+      if (run.italic) chunk = `<em>${chunk}</em>`;
+      if (run.bold) chunk = `<strong>${chunk}</strong>`;
+      if (run.href) {
+        const safeUrl = sanitizeHref(run.href);
+        if (safeUrl) {
+          chunk = `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${chunk}</a>`;
+        }
+      }
+      return chunk;
+    })
+    .join('');
+}
+
+export function blocksToSafeEditorHtml(blocks: ArticleDocumentBlock[]): string {
+  return blocks
+    .map((block) => {
+      const alignStyle =
+        'align' in block && block.align ? ` style="text-align:${block.align}"` : '';
+      if (block.type === 'heading') {
+        const tag = `h${block.level}`;
+        return `<${tag}${alignStyle}>${runsToSafeHtml(block.runs)}</${tag}>`;
+      }
+      if (block.type === 'paragraph') {
+        return `<p${alignStyle}>${runsToSafeHtml(block.runs)}</p>`;
+      }
+      if (block.type === 'blockquote') {
+        return `<blockquote${alignStyle}>${runsToSafeHtml(block.runs)}</blockquote>`;
+      }
+      if (block.type === 'list') {
+        const tag = block.ordered ? 'ol' : 'ul';
+        const items = block.items.map((item) => `<li>${runsToSafeHtml(item)}</li>`).join('');
+        return `<${tag}${alignStyle}>${items}</${tag}>`;
+      }
+      if (block.type === 'image') {
+        const safeSrc = sanitizeImageSrc(block.src);
+        if (!safeSrc) return '';
+        return `<p><img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(block.alt || '')}" /></p>`;
+      }
+      return '';
+    })
+    .filter(Boolean)
+    .join('');
+}
+
+export function plainParagraphsToEditorHtml(paragraphs: string[]): string {
+  return paragraphs
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join('');
 }
 
 export function blocksToPlainParagraphs(blocks: ArticleDocumentBlock[]): string[] {

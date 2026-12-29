@@ -243,13 +243,11 @@ export default function TentangPage() {
           <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-teal-100 bg-white px-4 py-1.5 text-[11px] font-semibold text-slate-600 shadow-2xs">
             <span><strong className="text-teal-800">1</strong> Founder</span>
             <span className="text-slate-300" aria-hidden="true">·</span>
-            <span><strong className="text-emerald-700">1</strong> Bendahara</span>
+            <span className="font-semibold text-emerald-700">Bendahara</span>
             <span className="text-slate-300" aria-hidden="true">·</span>
-            <span><strong className="text-sky-700">2</strong> Sekretaris</span>
+            <span className="font-semibold text-sky-700">Sekretaris</span>
             <span className="text-slate-300" aria-hidden="true">·</span>
             <span><strong className="text-violet-700">3</strong> Bidang</span>
-            <span className="text-slate-300" aria-hidden="true">·</span>
-            <span><strong className="text-slate-900">18</strong> Pengurus</span>
           </div>
         </div>
 
@@ -281,7 +279,7 @@ export default function TentangPage() {
             <div className="h-7 w-0.5 bg-teal-400" />
           </div>
 
-          {/* LEVEL 2: BENDAHARA & SEKRETARIS (exact padded-column connectors) */}
+          {/* LEVEL 2: BENDAHARA & SEKRETARIS (Struktur saja tanpa nama) */}
           <div className="grid w-full max-w-3xl grid-cols-1 sm:grid-cols-2">
             {/* Column 1: Bendahara */}
             <div className="flex flex-col sm:px-3">
@@ -302,21 +300,14 @@ export default function TentangPage() {
                     Keuangan
                   </span>
                 </div>
-                <ul className="flex flex-1 flex-col justify-center divide-y divide-slate-100 px-4 py-3">
-                  {STRUKTUR_KEPENGURUSAN.bendahara.map((person) => (
-                    <li key={person.name} className="flex items-center gap-3 py-2">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 font-display text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200">
-                        {person.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 leading-snug">
-                          {person.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">Bendahara Umum</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-1 flex-col justify-center px-5 py-4">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-800">
+                    Unit Pengelolaan Keuangan
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Bertanggung jawab atas pencatatan, transparansi, dan pelaporan keuangan organisasi.
+                  </p>
+                </div>
               </article>
 
               {/* Bottom collector half-line (desktop/tablet) */}
@@ -350,21 +341,14 @@ export default function TentangPage() {
                     Administrasi
                   </span>
                 </div>
-                <ul className="flex flex-1 flex-col justify-center divide-y divide-slate-100 px-4 py-3">
-                  {STRUKTUR_KEPENGURUSAN.sekretaris.map((person, idx) => (
-                    <li key={person.name} className="flex items-center gap-3 py-2">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 font-display text-xs font-extrabold text-sky-700 ring-1 ring-sky-200">
-                        {person.initials}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 leading-snug">
-                          {person.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">Sekretaris {idx + 1}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-1 flex-col justify-center px-5 py-4">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-800">
+                    Unit Kesekretariatan &amp; Administrasi
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Mengelola surat-menyurat, dokumentasi kegiatan, arsip, dan koordinasi internal.
+                  </p>
+                </div>
               </article>
 
               {/* Bottom collector half-line (desktop/tablet) */}
@@ -381,7 +365,7 @@ export default function TentangPage() {
             <div className="h-7 w-0.5 bg-teal-400" />
           </div>
 
-          {/* LEVEL 3: 3 BIDANG (exact padded-column connectors) */}
+          {/* LEVEL 3: 3 BIDANG (Struktur saja tanpa nama) */}
           <div className="grid w-full grid-cols-1 lg:grid-cols-3 items-stretch">
             {STRUKTUR_KEPENGURUSAN.bidang.map((bidang, idx) => {
               const isFirst = idx === 0;
@@ -391,21 +375,21 @@ export default function TentangPage() {
                   border: 'border-teal-200',
                   header: 'from-teal-700 to-teal-600',
                   dot: 'bg-teal-500',
-                  badgeBg: 'bg-teal-50 text-teal-700 ring-teal-200',
+                  pill: 'bg-teal-50 text-teal-800 border-teal-200/70',
                   icon: <Handshake className="h-4 w-4 shrink-0" aria-hidden="true" />,
                 },
                 emerald: {
                   border: 'border-emerald-200',
                   header: 'from-emerald-700 to-emerald-600',
                   dot: 'bg-emerald-500',
-                  badgeBg: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+                  pill: 'bg-emerald-50 text-emerald-800 border-emerald-200/70',
                   icon: <Lightbulb className="h-4 w-4 shrink-0" aria-hidden="true" />,
                 },
                 violet: {
                   border: 'border-violet-200',
                   header: 'from-violet-700 to-indigo-600',
                   dot: 'bg-violet-500',
-                  badgeBg: 'bg-violet-50 text-violet-700 ring-violet-200',
+                  pill: 'bg-violet-50 text-violet-800 border-violet-200/70',
                   icon: <Megaphone className="h-4 w-4 shrink-0" aria-hidden="true" />,
                 },
               }[bidang.tone];
@@ -439,9 +423,8 @@ export default function TentangPage() {
                   <article
                     className={`flex w-full flex-1 flex-col overflow-hidden rounded-2xl border ${toneMap.border} bg-white shadow-xs`}
                   >
-                    {/* Header with equal min-height so all 3 coordinator rows align */}
                     <div
-                      className={`flex min-h-[60px] items-center gap-2.5 bg-gradient-to-r ${toneMap.header} px-4 py-3 text-white`}
+                      className={`flex min-h-[64px] items-center gap-2.5 bg-gradient-to-r ${toneMap.header} px-4 py-3 text-white`}
                     >
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15">
                         {toneMap.icon}
@@ -451,38 +434,19 @@ export default function TentangPage() {
                       </h3>
                     </div>
 
-                    {/* Koordinator (disorot amber, sejajar di ketiga kolom) */}
-                    <div className="border-b border-amber-200/80 bg-gradient-to-r from-amber-50 via-amber-50/70 to-orange-50/60 px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 font-display text-xs font-extrabold text-white shadow-xs">
-                          {bidang.coordinator.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <span className="inline-block rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
-                            Koordinator
-                          </span>
-                          <p className="mt-0.5 text-sm font-extrabold text-slate-900 leading-snug">
-                            {bidang.coordinator.name}
-                          </p>
+                    <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                      <p className="text-xs sm:text-sm leading-relaxed text-slate-600">
+                        {bidang.description}
+                      </p>
+                      <div className="space-y-2 border-t border-slate-100 pt-3">
+                        <div className={`rounded-lg border px-3 py-2 text-[11px] font-bold uppercase tracking-wider ${toneMap.pill}`}>
+                          Koordinator Bidang
+                        </div>
+                        <div className="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                          Anggota Bidang
                         </div>
                       </div>
                     </div>
-
-                    {/* Anggota Bidang */}
-                    <ul className="flex-1 divide-y divide-slate-100 px-4 py-2">
-                      {bidang.members.map((member) => (
-                        <li key={member.name} className="flex items-center gap-3 py-2.5">
-                          <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-display text-[11px] font-bold ring-1 ${toneMap.badgeBg}`}
-                          >
-                            {member.initials}
-                          </span>
-                          <span className="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
-                            {member.name}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
                   </article>
                 </div>
               );
